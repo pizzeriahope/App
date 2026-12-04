@@ -1,0 +1,2219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PIZZERÍA HOPE — Cada porción, una alegría | POS & Gestión</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- SheetJS (xlsx) para lectura y escritura real de Excel con múltiples pestañas -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+
+  <script>
+    if (window.tailwind) {
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+              mono: ['"JetBrains Mono"', 'monospace'],
+            },
+            colors: {
+              brand: {
+                50: '#fff7ed',
+                100: '#ffedd5',
+                200: '#fed7aa',
+                300: '#fdba74',
+                400: '#fb923c',
+                500: '#f97316',
+                600: '#ea580c',
+                700: '#c2410c',
+                800: '#9a3412',
+                900: '#7c2d12',
+              },
+              olive: {
+                50: '#f4f7f2',
+                100: '#e3ebe0',
+                500: '#4d7c3f',
+                600: '#3d6332',
+                700: '#2f4d27',
+              }
+            },
+            boxShadow: {
+              'soft': '0 4px 20px -2px rgba(28, 25, 23, 0.06)',
+              'card': '0 2px 10px rgba(28, 25, 23, 0.04)',
+              'float': '0 10px 30px -5px rgba(234, 88, 12, 0.35)',
+            }
+          }
+        }
+      };
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #faf8f5;
+      color: #1c1917;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .animate-view {
+      animation: fadeSlideUp 0.25s ease-out forwards;
+    }
+
+    .tap-card {
+      transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.15s ease;
+    }
+    .tap-card:active {
+      transform: scale(0.97);
+    }
+
+    .pb-safe {
+      padding-bottom: calc(8.5rem + env(safe-area-inset-bottom, 16px));
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-brand-200 selection:text-brand-900">
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toast-container" class="fixed top-4 right-4 left-4 md:left-auto md:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- MODAL PERSONALIZADO -->
+  <div id="custom-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-950/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-stone-200 max-h-[90vh] overflow-y-auto animate-view">
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <div class="flex items-center gap-3">
+          <div id="modal-icon-box" class="w-11 h-11 rounded-2xl bg-brand-100 text-brand-600 flex items-center justify-center shrink-0 font-bold">
+            ℹ️
+          </div>
+          <div>
+            <h3 id="modal-title" class="text-lg font-extrabold text-stone-900 leading-tight">Título</h3>
+            <p id="modal-subtitle" class="text-xs text-stone-500 mt-0.5">Información del sistema</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeModal()" class="p-2 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition font-bold">
+          ✕
+        </button>
+      </div>
+      <div id="modal-body" class="text-sm text-stone-600 space-y-3"></div>
+      <div id="modal-footer" class="mt-6 flex flex-wrap justify-end gap-2.5"></div>
+    </div>
+  </div>
+
+  <!-- APP SHELL -->
+  <div class="min-h-screen flex flex-col md:flex-row">
+
+    <!-- SIDEBAR ESCRITORIO -->
+    <aside class="hidden md:flex md:w-72 md:flex-col md:fixed md:inset-y-0 bg-stone-900 text-stone-100 border-r border-stone-800 z-30">
+      <div class="p-6 flex items-center gap-3.5 border-b border-stone-800/80">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-brand-500 to-red-600 flex items-center justify-center shadow-lg shadow-brand-600/30 shrink-0">
+          <span class="text-xl">🍕</span>
+        </div>
+        <div>
+          <h1 class="font-extrabold text-base tracking-tight text-white leading-none">PIZZERÍA HOPE</h1>
+          <span class="text-[11px] font-semibold italic text-brand-400 mt-1 block">Cada porción, una alegría</span>
+        </div>
+      </div>
+
+      <nav class="flex-1 px-4 py-6 space-y-2">
+        <button type="button" onclick="switchTab('pos')" data-nav="pos" class="nav-btn w-full flex items-center gap-3.5 px-4 py-3.5 rounded-2xl text-sm font-semibold transition-all">
+          <i data-lucide="store" class="w-5 h-5"></i>
+          <span>Nueva Venta (POS)</span>
+        </button>
+        <button type="button" onclick="switchTab('dashboard')" data-nav="dashboard" class="nav-btn w-full flex items-center gap-3.5 px-4 py-3.5 rounded-2xl text-sm font-semibold transition-all">
+          <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+          <span>Dashboard & Indicadores</span>
+        </button>
+        <button type="button" onclick="switchTab('ledger')" data-nav="ledger" class="nav-btn w-full flex items-center gap-3.5 px-4 py-3.5 rounded-2xl text-sm font-semibold transition-all">
+          <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+          <span>Historial & Excel</span>
+        </button>
+        <button type="button" onclick="switchTab('portfolio')" data-nav="portfolio" class="nav-btn w-full flex items-center gap-3.5 px-4 py-3.5 rounded-2xl text-sm font-semibold transition-all">
+          <i data-lucide="cloud-cog" class="w-5 h-5"></i>
+          <span>Portafolio & Nube</span>
+        </button>
+      </nav>
+
+      <!-- Estado de Sincronización en Sidebar -->
+      <div class="p-4 m-4 rounded-2xl bg-stone-800/70 border border-stone-700/70 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-stone-300">Nube / Excel</span>
+          <span id="sidebar-cloud-badge" class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Conectado
+          </span>
+        </div>
+        <p class="text-[11px] text-stone-400 leading-relaxed">Sincroniza con Google Sheets para actualizar tus ventas en todos los dispositivos.</p>
+        <button type="button" onclick="syncAllToCloud()" class="w-full py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition">
+          <span>🔄 Traer Datos Nube</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <div class="flex-1 md:pl-72 flex flex-col min-h-screen">
+
+      <!-- TOP HEADER MÓVIL & ESCRITORIO -->
+      <header class="sticky top-0 z-20 bg-[#faf8f5]/95 backdrop-blur-md border-b border-stone-200/80 px-3.5 py-2.5 md:px-8 md:py-4">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="md:hidden w-8 h-8 rounded-xl bg-gradient-to-br from-brand-500 to-red-600 flex items-center justify-center text-white shadow-sm shrink-0">
+              <span class="text-base">🍕</span>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <h2 id="header-title" class="text-sm sm:text-base md:text-xl font-extrabold text-stone-900 tracking-tight truncate">Nueva Venta (POS)</h2>
+                <span class="md:hidden text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-brand-100 text-brand-700 shrink-0">HOPE</span>
+              </div>
+              <p id="header-subtitle" class="text-xs text-stone-500 hidden sm:block">PIZZERÍA HOPE — Cada porción, una alegría</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <!-- Indicador acumulado de ventas del día (se reinicia al día siguiente) -->
+            <div title="Total acumulado de ventas registradas hoy (se reinicia al día siguiente)" class="flex items-center gap-1.5 bg-white border border-stone-200 px-2.5 py-1.5 rounded-xl shadow-card">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span class="text-[11px] font-medium text-stone-500">Hoy:</span>
+              <span id="header-today-sales" class="text-[11px] sm:text-xs font-extrabold font-mono text-stone-900">$0</span>
+            </div>
+
+            <!-- Botón rápido sincronización desde la nube -->
+            <button type="button" id="header-sync-btn" onclick="syncAllToCloud()" title="Traer datos reales desde Google Sheets" class="inline-flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 active:scale-95 text-white text-xs font-bold px-2.5 py-2 rounded-xl shadow-sm transition">
+              <span>🔄</span>
+              <span class="hidden sm:inline">Sincronizar</span>
+            </button>
+
+            <!-- Botón rápido descarga Excel -->
+            <button type="button" onclick="exportExcelWorkbook()" title="Descargar Excel (.xlsx) con pestañas Ingresos y Gastos" class="inline-flex items-center gap-1.5 bg-olive-600 hover:bg-olive-700 active:scale-95 text-white text-xs font-bold px-2.5 py-2 rounded-xl shadow-sm transition">
+              <span>📥</span>
+              <span class="hidden md:inline">Excel (.xlsx)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Barra rápida de pestañas en móvil dentro del header -->
+        <div class="md:hidden grid grid-cols-4 gap-1.5 mt-2.5 pt-2 border-t border-stone-200/70">
+          <button type="button" onclick="switchTab('pos')" data-nav="pos" class="mobile-top-btn py-1.5 px-2 rounded-xl text-[11px] font-extrabold text-center transition bg-brand-600 text-white">
+            🍕 Vender
+          </button>
+          <button type="button" onclick="switchTab('dashboard')" data-nav="dashboard" class="mobile-top-btn py-1.5 px-2 rounded-xl text-[11px] font-bold text-center transition bg-white text-stone-600 border border-stone-200">
+            📊 Gráficos
+          </button>
+          <button type="button" onclick="switchTab('ledger')" data-nav="ledger" class="mobile-top-btn py-1.5 px-2 rounded-xl text-[11px] font-bold text-center transition bg-white text-stone-600 border border-stone-200">
+            📑 Excel
+          </button>
+          <button type="button" onclick="switchTab('portfolio')" data-nav="portfolio" class="mobile-top-btn py-1.5 px-2 rounded-xl text-[11px] font-bold text-center transition bg-white text-stone-600 border border-stone-200">
+            ☁️ Menú
+          </button>
+        </div>
+      </header>
+
+      <!-- ÁREA DE VISTAS DINÁMICAS -->
+      <main class="flex-1 max-w-7xl w-full mx-auto px-3.5 py-4 md:px-8 md:py-7 pb-safe">
+
+        <!-- ========================================================= -->
+        <!-- PESTAÑA 1: NUEVA VENTA (POS RÁPIDO PARA CELULAR)          -->
+        <!-- ========================================================= -->
+        <section id="view-pos" class="view-section animate-view space-y-5">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- Columna Izquierda: Catálogo de Productos -->
+            <div class="lg:col-span-7 space-y-4">
+              <div class="bg-white p-3.5 rounded-2xl border border-stone-200/80 shadow-card space-y-3">
+                <!-- Selector Rápido Modalidad: Sin Combo vs Con Combo -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-brand-50/70 border border-brand-200/70">
+                  <div class="flex items-center gap-2">
+                    <span class="text-base">🥤</span>
+                    <div>
+                      <span class="text-xs font-extrabold text-stone-900 block leading-none">Modalidad de Venta</span>
+                      <span class="text-[10px] text-stone-500">Aplica a Porciones de Pizza, Panini 22cm y Panini Jr</span>
+                    </div>
+                  </div>
+                  <div class="inline-flex p-1 bg-white rounded-xl border border-stone-200 shadow-sm self-start sm:self-auto">
+                    <button type="button" onclick="setPosComboMode(false)" id="btn-mode-sin-combo" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition bg-stone-900 text-white">
+                      Sin Combo
+                    </button>
+                    <button type="button" onclick="setPosComboMode(true)" id="btn-mode-con-combo" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition text-stone-600 hover:text-stone-900 flex items-center gap-1">
+                      <span>Con Combo</span>
+                      <span class="text-[10px] px-1.5 py-0.2 rounded bg-brand-100 text-brand-700">+🥤</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="relative">
+                  <span class="text-stone-400 text-sm absolute left-3.5 top-1/2 -translate-y-1/2">🔍</span>
+                  <input id="pos-search" type="text" oninput="renderPosCatalog()" placeholder="Buscar sabor de pizza, panini, adición o gaseosa..." class="w-full pl-10 pr-4 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 transition" />
+                </div>
+
+                <!-- Pills de las 6 Categorías Reales de Pizzería Hope -->
+                <div id="pos-category-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                  <button type="button" onclick="setPosCategory('Todas')" data-cat="Todas" class="pos-cat-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition bg-stone-900 text-white">
+                    Todos
+                  </button>
+                  <button type="button" onclick="setPosCategory('Porciones de Pizza')" data-cat="Porciones de Pizza" class="pos-cat-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition bg-stone-100 text-stone-600 hover:bg-stone-200">
+                    🍕 Porciones Pizza
+                  </button>
+                  <button type="button" onclick="setPosCategory('Pizzas Completas')" data-cat="Pizzas Completas" class="pos-cat-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition bg-stone-100 text-stone-600 hover:bg-stone-200">
+                    🍕 Pizzas Completas
+                  </button>
+                  <button type="button" onclick="setPosCategory('Panini 22 cm')" data-cat="Panini 22 cm" class="pos-cat-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition bg-stone-100 text-stone-600 hover:bg-stone-200">
+                    🥖 Panini 22 cm
+                  </button>
+                  <button type="button" onclick="setPosCategory('Panini Jr')" data-cat="Panini Jr" class="pos-cat-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition bg-stone-100 text-stone-600 hover:bg-stone-200">
+                    🥪 Panini Jr
+                  </button>
+                  <button type="button" onclick="setPosCategory('Adiciones Panini')" data-cat="Adiciones Panini" class="pos-cat-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition bg-stone-100 text-stone-600 hover:bg-stone-200">
+                    🧀 Adiciones
+                  </button>
+                  <button type="button" onclick="setPosCategory('Bebidas')" data-cat="Bebidas" class="pos-cat-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition bg-stone-100 text-stone-600 hover:bg-stone-200">
+                    🥤 Bebidas
+                  </button>
+                </div>
+              </div>
+
+              <!-- Cuadrícula de Tarjetas Táctiles de Productos -->
+              <div id="pos-product-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+            </div>
+
+            <!-- Columna Derecha: Ticket / Carrito de Venta -->
+            <div class="lg:col-span-5 bg-white rounded-3xl border border-stone-200/90 shadow-soft p-5 space-y-4 lg:sticky lg:top-24">
+              <div class="flex items-center justify-between border-b border-stone-100 pb-3.5">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center font-bold">
+                    🧾
+                  </div>
+                  <div>
+                    <h3 class="font-extrabold text-stone-900 text-base leading-none">Detalle de Venta</h3>
+                    <span id="cart-items-count" class="text-xs text-stone-500 mt-1 block">0 productos seleccionados</span>
+                  </div>
+                </div>
+                <button type="button" onclick="clearCart()" class="text-xs font-semibold text-stone-400 hover:text-red-600 px-2.5 py-1.5 rounded-lg hover:bg-red-50 transition">
+                  Limpiar
+                </button>
+              </div>
+
+              <!-- Lista de items en el carrito -->
+              <div id="cart-items-container" class="space-y-2.5 max-h-72 overflow-y-auto pr-1"></div>
+
+              <!-- Fecha y Hora en Tiempo Real + Observaciones -->
+              <div class="space-y-3 pt-2 border-t border-stone-100">
+                <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span class="text-xs font-bold text-stone-700">Fecha y hora:</span>
+                    <span id="live-clock-display" class="text-xs font-mono font-extrabold text-emerald-800">Tiempo real</span>
+                  </div>
+                  <button type="button" onclick="toggleManualDatetime()" id="btn-toggle-manual-dt" class="text-[11px] font-bold text-brand-700 hover:underline">
+                    Editar
+                  </button>
+                </div>
+
+                <div id="manual-datetime-wrapper" class="hidden">
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="block text-xs font-bold text-stone-700">Fecha y Hora Manual</label>
+                    <button type="button" onclick="resetToLiveDatetime()" class="text-[11px] font-bold text-emerald-700 hover:underline">Volver a tiempo real</button>
+                  </div>
+                  <input id="sale-datetime" type="datetime-local" class="w-full px-3.5 py-2 bg-stone-50 border border-stone-200 rounded-xl text-sm font-medium text-stone-800 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+                </div>
+
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="block text-xs font-bold text-stone-700">Observaciones / Sabores Pizza Completa</label>
+                    <span class="text-[11px] text-stone-400">Opcional</span>
+                  </div>
+                  <textarea id="sale-notes" rows="2" placeholder="Ej. Mitad Pollo Champiñón / Mitad Hawaiana, Pago Nequi, Domicilio..." class="w-full px-3.5 py-2 bg-stone-50 border border-stone-200 rounded-xl text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 resize-none"></textarea>
+
+                  <!-- Chips rápidos de observaciones -->
+                  <div class="flex flex-wrap gap-1.5 mt-2">
+                    <button type="button" onclick="appendNote('Pago Nequi')" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-brand-50 hover:text-brand-700 text-stone-600 transition">+ Nequi</button>
+                    <button type="button" onclick="appendNote('Efectivo')" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-brand-50 hover:text-brand-700 text-stone-600 transition">+ Efectivo</button>
+                    <button type="button" onclick="appendNote('Domicilio')" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-brand-50 hover:text-brand-700 text-stone-600 transition">+ Domicilio</button>
+                    <button type="button" onclick="appendNote('Mitad Pollo Champiñón / Mitad Hawaiana')" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-800 transition">+ Mitad Pollo / Hawaiana</button>
+                    <button type="button" onclick="appendNote('Mitad Pollo Champiñón / Mitad Jamón y Queso')" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-800 transition">+ Mitad Pollo / Jamón</button>
+                    <button type="button" onclick="appendNote('Combinada 3 Sabores')" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-800 transition">+ 3 Sabores</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Total y Botón Principal -->
+              <div class="pt-3 border-t border-stone-200/80 space-y-3 pb-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-bold text-stone-500">Total a Registrar</span>
+                  <span id="cart-total-amount" class="text-2xl font-extrabold font-mono text-stone-900">$0</span>
+                </div>
+
+                <button type="button" onclick="registerSale()" class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-brand-600 to-brand-500 hover:from-brand-700 hover:to-brand-600 active:scale-[0.99] text-white font-extrabold text-base shadow-float flex items-center justify-center gap-2.5 transition">
+                  <span>✅ Registrar Venta</span>
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- PESTAÑA 2: DASHBOARD & INDICADORES (BI)                   -->
+        <!-- ========================================================= -->
+        <section id="view-dashboard" class="view-section hidden animate-view space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-stone-200/80 shadow-card">
+            <div>
+              <h3 class="text-sm font-extrabold text-stone-900">Resumen Financiero & Operativo</h3>
+              <p id="dashboard-period-subtitle" class="text-xs text-stone-500">Indicadores calculados en tiempo real desde tus registros de Ingresos y Gastos</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="dashboard-month-filter" class="text-xs font-bold text-stone-600 whitespace-nowrap">Periodo de análisis:</label>
+              <select id="dashboard-month-filter" onchange="renderDashboard()" class="px-3.5 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs font-bold text-stone-800 focus:outline-none focus:ring-2 focus:ring-brand-500"></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-3 gap-3.5 md:gap-5">
+            <div class="bg-white p-4 md:p-5 rounded-2xl border border-stone-200/80 shadow-card">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-stone-500">Ventas de Hoy</span>
+                <span class="text-base">📅</span>
+              </div>
+              <div id="kpi-today-sales" class="text-xl md:text-2xl font-extrabold font-mono text-stone-900">$0</div>
+              <p id="kpi-today-count" class="text-[11px] font-medium text-emerald-600 mt-1">0 pedidos hoy</p>
+            </div>
+
+            <div class="bg-white p-4 md:p-5 rounded-2xl border border-stone-200/80 shadow-card">
+              <div class="flex items-center justify-between mb-2">
+                <span id="kpi-label-income" class="text-xs font-bold text-stone-500">Ingresos del Mes</span>
+                <span class="text-base">📈</span>
+              </div>
+              <div id="kpi-month-sales" class="text-xl md:text-2xl font-extrabold font-mono text-stone-900">$0</div>
+              <p id="kpi-month-units" class="text-[11px] font-medium text-stone-500 mt-1">0 unidades vendidas</p>
+            </div>
+
+            <div class="bg-white p-4 md:p-5 rounded-2xl border border-stone-200/80 shadow-card">
+              <div class="flex items-center justify-between mb-2">
+                <span id="kpi-label-expenses" class="text-xs font-bold text-stone-500">Gastos del Mes</span>
+                <span class="text-base">📉</span>
+              </div>
+              <div id="kpi-month-expenses" class="text-xl md:text-2xl font-extrabold font-mono text-rose-600">$0</div>
+              <p id="kpi-month-exp-count" class="text-[11px] font-medium text-stone-500 mt-1">0 egresos registrados</p>
+            </div>
+
+            <div class="bg-stone-900 text-white p-4 md:p-5 rounded-2xl shadow-soft">
+              <div class="flex items-center justify-between mb-2">
+                <span id="kpi-label-profit" class="text-xs font-bold text-stone-300">Utilidad Neta (Mes)</span>
+                <span class="text-base">💰</span>
+              </div>
+              <div id="kpi-net-profit" class="text-xl md:text-2xl font-extrabold font-mono text-white">$0</div>
+              <p id="kpi-margin" class="text-[11px] font-semibold text-brand-400 mt-1">Margen: 0%</p>
+            </div>
+
+            <div class="bg-white p-4 md:p-5 rounded-2xl border border-stone-200/80 shadow-card">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-stone-500">Ticket Promedio</span>
+                <span class="text-base">🪙</span>
+              </div>
+              <div id="kpi-avg-ticket" class="text-xl md:text-2xl font-extrabold font-mono text-stone-900">$0</div>
+              <p id="kpi-avg-ticket-sub" class="text-[11px] font-medium text-stone-500 mt-1">Por transacción del periodo</p>
+            </div>
+
+            <div class="bg-white p-4 md:p-5 rounded-2xl border border-stone-200/80 shadow-card">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-stone-500">Producto Estrella</span>
+                <span class="text-base">🏆</span>
+              </div>
+              <div id="kpi-top-product" class="text-sm md:text-base font-extrabold text-stone-900 truncate">—</div>
+              <p id="kpi-top-product-qty" class="text-[11px] font-medium text-purple-600 mt-1">0 vendidos en el periodo</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-8 bg-white p-5 rounded-3xl border border-stone-200/80 shadow-card">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h4 class="font-extrabold text-stone-900 text-sm md:text-base">Comportamiento Mensual: Ingresos vs. Gastos</h4>
+                  <p id="chart-monthly-sub" class="text-xs text-stone-500">Comparativo histórico mensual</p>
+                </div>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-stone-100 text-stone-600">COP ($)</span>
+              </div>
+              <div class="relative h-64 md:h-72 w-full">
+                <canvas id="chart-monthly"></canvas>
+              </div>
+            </div>
+
+            <div class="lg:col-span-4 bg-white p-5 rounded-3xl border border-stone-200/80 shadow-card flex flex-col">
+              <div class="mb-4">
+                <h4 class="font-extrabold text-stone-900 text-sm md:text-base">Distribución por Categoría</h4>
+                <p class="text-xs text-stone-500">Porciones, Pizzas Completas, Paninis y Bebidas</p>
+              </div>
+              <div class="relative h-56 w-full my-auto">
+                <canvas id="chart-categories"></canvas>
+              </div>
+            </div>
+
+            <div class="lg:col-span-12 bg-white p-5 rounded-3xl border border-stone-200/80 shadow-card">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h4 class="font-extrabold text-stone-900 text-sm md:text-base">Tendencia de Ventas</h4>
+                  <p id="chart-daily-sub" class="text-xs text-stone-500">Evolución de ingresos en el periodo seleccionado</p>
+                </div>
+              </div>
+              <div class="relative h-56 md:h-64 w-full">
+                <canvas id="chart-daily"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- PESTAÑA 3: HISTORIAL, GASTOS & EXCEL (INGRESOS / GASTOS)  -->
+        <!-- ========================================================= -->
+        <section id="view-ledger" class="view-section hidden animate-view space-y-5">
+          <div class="bg-white p-5 rounded-3xl border border-stone-200/80 shadow-card flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-md bg-olive-100 text-olive-700 text-[11px] font-extrabold uppercase tracking-wider">Libro Excel Dual</span>
+                <h3 class="font-extrabold text-stone-900 text-base">Control de Ingresos y Gastos</h3>
+              </div>
+              <p class="text-xs text-stone-500">Descarga tu reporte en <strong>.xlsx</strong> con dos pestañas (<code class="text-stone-700 font-semibold">Ingresos</code> y <code class="text-stone-700 font-semibold">Gastos</code>) o sincroniza con tu nube.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+              <select id="excel-export-month" class="px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-bold text-stone-800 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="ALL">Todo el historial (General)</option>
+              </select>
+
+              <button type="button" onclick="exportExcelWorkbook()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-olive-600 hover:bg-olive-700 text-white text-xs font-bold shadow-sm transition">
+                <span>📥 Descargar Reporte .xlsx</span>
+              </button>
+
+              <label class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold cursor-pointer shadow-sm transition">
+                <span>📤 Importar .xlsx</span>
+                <input type="file" id="excel-import-input" accept=".xlsx,.xls" onchange="handleExcelImport(event)" class="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div class="inline-flex p-1.5 bg-stone-200/70 rounded-2xl">
+              <button type="button" onclick="switchLedgerSubtab('ingresos')" id="subtab-ingresos" class="px-5 py-2.5 rounded-xl text-xs font-extrabold transition bg-white text-stone-900 shadow-sm flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span>Pestaña: Ingresos (<span id="count-ingresos">0</span>)</span>
+              </button>
+              <button type="button" onclick="switchLedgerSubtab('gastos')" id="subtab-gastos" class="px-5 py-2.5 rounded-xl text-xs font-extrabold transition text-stone-600 hover:text-stone-900 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                <span>Pestaña: Gastos (<span id="count-gastos">0</span>)</span>
+              </button>
+            </div>
+
+            <button type="button" onclick="toggleExpenseForm()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition">
+              <span>➕ Registrar Nuevo Gasto</span>
+            </button>
+          </div>
+
+          <div id="expense-form-card" class="hidden bg-white p-5 rounded-3xl border-2 border-rose-200 shadow-soft animate-view">
+            <div class="flex items-center justify-between mb-4">
+              <h4 class="font-extrabold text-stone-900 text-sm flex items-center gap-2">
+                <span>🧾 Nuevo Registro en Pestaña "Gastos"</span>
+              </h4>
+              <button type="button" onclick="toggleExpenseForm()" class="text-stone-400 hover:text-stone-700 font-bold">
+                ✕
+              </button>
+            </div>
+
+            <form onsubmit="registerExpense(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+              <div>
+                <label class="block text-xs font-bold text-stone-700 mb-1">Fecha</label>
+                <input id="exp-date" type="date" required class="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-sm focus:outline-none focus:border-rose-500" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-stone-700 mb-1">Categoría</label>
+                <select id="exp-category" required class="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-sm font-medium focus:outline-none focus:border-rose-500">
+                  <option value="Insumos / Alimentos">🧀 Insumos / Alimentos</option>
+                  <option value="Empaques / Desechables">📦 Empaques / Cajas</option>
+                  <option value="Servicios Públicos / Gas">🔥 Servicios / Gas</option>
+                  <option value="Domicilios / Transporte">🛵 Domicilios / Logística</option>
+                  <option value="Nómina / Turnos">👨‍🍳 Nómina / Turnos</option>
+                  <option value="Otros Gastos">🧾 Otros Gastos</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-stone-700 mb-1">Concepto / Detalle</label>
+                <input id="exp-concept" type="text" required placeholder="Ej. Queso mozzarella 5kg" class="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-sm focus:outline-none focus:border-rose-500" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-stone-700 mb-1">Valor (COP $)</label>
+                <input id="exp-amount" type="number" min="100" step="100" required placeholder="Ej. 85000" class="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-sm font-mono focus:outline-none focus:border-rose-500" />
+              </div>
+
+              <div class="sm:col-span-2 lg:col-span-1 flex flex-col justify-end">
+                <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-sm transition">
+                  Guardar Gasto
+                </button>
+              </div>
+
+              <div class="sm:col-span-2 lg:col-span-5">
+                <input id="exp-notes" type="text" placeholder="Observaciones opcionales (Ej. Proveedor Lácteos del Valle, Factura #104)" class="w-full px-3.5 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs focus:outline-none focus:border-rose-500" />
+              </div>
+            </form>
+          </div>
+
+          <div id="panel-ingresos" class="bg-white rounded-3xl border border-stone-200/80 shadow-card overflow-hidden">
+            <div class="p-4 border-b border-stone-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-stone-50/60">
+              <span class="text-xs font-bold text-stone-600">Estructura exacta de la pestaña <code class="bg-white px-1.5 py-0.5 rounded border border-stone-200">Ingresos</code></span>
+              <input id="filter-ingresos-search" type="text" oninput="renderLedgerTables()" placeholder="Filtrar por producto u observación..." class="px-3 py-1.5 bg-white border border-stone-200 rounded-xl text-xs w-full sm:w-64 focus:outline-none focus:border-brand-500" />
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-stone-200 bg-stone-50 text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
+                    <th class="py-3.5 px-4">Fecha / Hora</th>
+                    <th class="py-3.5 px-4">Producto</th>
+                    <th class="py-3.5 px-4 hidden md:table-cell">Categoría</th>
+                    <th class="py-3.5 px-4 text-center">Cant.</th>
+                    <th class="py-3.5 px-4 text-right hidden sm:table-cell">Precio Unit.</th>
+                    <th class="py-3.5 px-4 text-right">Total</th>
+                    <th class="py-3.5 px-4">Observaciones</th>
+                    <th class="py-3.5 px-3 text-center">Acción</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-ingresos" class="divide-y divide-stone-100 text-xs"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="panel-gastos" class="hidden bg-white rounded-3xl border border-stone-200/80 shadow-card overflow-hidden">
+            <div class="p-4 border-b border-stone-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-stone-50/60">
+              <span class="text-xs font-bold text-stone-600">Estructura exacta de la pestaña <code class="bg-white px-1.5 py-0.5 rounded border border-stone-200">Gastos</code></span>
+              <input id="filter-gastos-search" type="text" oninput="renderLedgerTables()" placeholder="Filtrar por concepto o categoría..." class="px-3 py-1.5 bg-white border border-stone-200 rounded-xl text-xs w-full sm:w-64 focus:outline-none focus:border-rose-500" />
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-stone-200 bg-stone-50 text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
+                    <th class="py-3.5 px-4">Fecha</th>
+                    <th class="py-3.5 px-4">Categoría</th>
+                    <th class="py-3.5 px-4">Concepto</th>
+                    <th class="py-3.5 px-4 text-right">Valor</th>
+                    <th class="py-3.5 px-4">Observaciones</th>
+                    <th class="py-3.5 px-3 text-center">Acción</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-gastos" class="divide-y divide-stone-100 text-xs"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- PESTAÑA 4: PORTAFOLIO & SINCRONIZACIÓN NUBE (GOOGLE SHEETS)-->
+        <!-- ========================================================= -->
+        <section id="view-portfolio" class="view-section hidden animate-view space-y-6">
+          <div class="bg-gradient-to-br from-stone-900 via-stone-900 to-stone-800 text-white p-6 rounded-3xl shadow-soft border border-stone-700/80 space-y-4">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-500/20 text-brand-300 text-xs font-bold">
+                  <span>☁️ Sincronización Excel en la Nube (Google Sheets)</span>
+                </div>
+                <h3 class="text-lg font-extrabold tracking-tight">Conecta tu Hoja de Cálculo en Tiempo Real</h3>
+                <p class="text-xs text-stone-300 max-w-2xl leading-relaxed">
+                  Al registrar ventas o gastos se envían automáticamente a las pestañas <code class="text-brand-300">Ingresos</code> y <code class="text-brand-300">Gastos</code>. Pulsa <strong>Sincronizar Ahora</strong> para traer todos los registros reales de la nube.
+                </p>
+              </div>
+
+              <button type="button" onclick="openAppsScriptGuide()" class="shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/15 transition">
+                <span>💻 Ver Código Google Apps Script</span>
+              </button>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+              <input id="cloud-webhook-url" type="url" placeholder="https://script.google.com/macros/s/AKfycbx.../exec" class="flex-1 px-4 py-3 rounded-xl bg-stone-950/70 border border-stone-700 text-xs font-mono text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-brand-500" />
+              <button type="button" onclick="saveWebhookUrl()" class="px-5 py-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-extrabold transition">
+                Guardar Enlace
+              </button>
+              <button type="button" onclick="syncAllToCloud()" class="px-5 py-3 rounded-xl bg-olive-600 hover:bg-olive-500 text-white text-xs font-extrabold inline-flex items-center justify-center gap-2 transition">
+                <span>🔄 Sincronizar Ahora</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div class="lg:col-span-4 bg-white p-5 rounded-3xl border border-stone-200/80 shadow-card space-y-4">
+              <div>
+                <h4 id="product-form-title" class="font-extrabold text-stone-900 text-base">Agregar Ítem al Menú Hope</h4>
+                <p class="text-xs text-stone-500">Configura precios Sin Combo y Con Combo</p>
+              </div>
+
+              <form onsubmit="saveProduct(event)" class="space-y-3.5">
+                <input type="hidden" id="prod-id" />
+
+                <div>
+                  <label class="block text-xs font-bold text-stone-700 mb-1">Nombre del Producto</label>
+                  <input id="prod-name" type="text" required placeholder="Ej. Pollo con Champiñón (Especial)" class="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-sm focus:outline-none focus:border-brand-500" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-stone-700 mb-1">Categoría del Menú</label>
+                  <select id="prod-category" class="w-full px-3 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-sm font-medium focus:outline-none focus:border-brand-500">
+                    <option value="Porciones de Pizza">🍕 Porciones de Pizza</option>
+                    <option value="Pizzas Completas">🍕 Pizzas Completas</option>
+                    <option value="Panini 22 cm">🥖 Panini 22 cm</option>
+                    <option value="Panini Jr">🥪 Panini Jr</option>
+                    <option value="Adiciones Panini">🧀 Adiciones Panini</option>
+                    <option value="Bebidas">🥤 Bebidas</option>
+                  </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-bold text-stone-700 mb-1">Precio Sin Combo ($)</label>
+                    <input id="prod-price" type="number" min="500" step="100" required placeholder="7700" class="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-sm font-mono focus:outline-none focus:border-brand-500" />
+                  </div>
+
+                  <div>
+                    <label class="block text-xs font-bold text-stone-700 mb-1">Precio Con Combo ($)</label>
+                    <input id="prod-combo-price" type="number" min="0" step="100" placeholder="9000 (Opcional)" class="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-sm font-mono focus:outline-none focus:border-brand-500" />
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-stone-700 mb-1">Tipo / Especificación</label>
+                  <input id="prod-desc" type="text" placeholder="Ej. Tipo Especial | 6 porciones (3 esp / 3 trad)" class="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-sm focus:outline-none focus:border-brand-500" />
+                </div>
+
+                <div class="flex gap-2 pt-1">
+                  <button type="submit" class="flex-1 py-3 px-4 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-extrabold transition">
+                    Guardar Producto
+                  </button>
+                  <button type="button" onclick="resetProductForm()" class="px-4 py-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 text-xs font-bold transition">
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+
+              <div class="pt-4 border-t border-stone-100 space-y-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-stone-400 block">Administración de Datos</span>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" onclick="confirmClearDemoData()" class="flex-1 py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition">
+                    Limpiar datos y empezar en 0
+                  </button>
+                  <button type="button" onclick="restoreDemoData()" class="py-2 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition">
+                    Restaurar menú Hope
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-8 bg-white p-5 rounded-3xl border border-stone-200/80 shadow-card space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h4 class="font-extrabold text-stone-900 text-base">Menú Oficial PIZZERÍA HOPE (<span id="portfolio-count">0</span> ítems)</h4>
+                  <p class="text-xs text-stone-500">Toca editar para actualizar tarifas Sin Combo o Con Combo en el POS</p>
+                </div>
+              </div>
+
+              <div id="portfolio-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+    <!-- PÍLDORA FLOTANTE RÁPIDA EN CELULAR CUANDO HAY PRODUCTOS EN EL TICKET -->
+    <div id="mobile-floating-cart-bar" class="md:hidden hidden fixed bottom-3 inset-x-3 z-40">
+      <button type="button" onclick="scrollToTicket()" class="w-full bg-stone-900/95 backdrop-blur-md text-white px-4 py-3 rounded-2xl shadow-2xl border border-stone-700 flex items-center justify-between gap-3 active:scale-[0.98] transition">
+        <div class="flex items-center gap-2.5">
+          <span id="floating-cart-badge" class="w-6 h-6 rounded-full bg-brand-500 text-white text-xs font-extrabold flex items-center justify-center">0</span>
+          <span class="text-xs font-bold text-stone-200">Ver Ticket y Cobrar</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="floating-cart-total" class="text-sm font-extrabold font-mono text-brand-400">$0</span>
+          <span class="text-brand-400 font-bold">⬇️</span>
+        </div>
+      </button>
+    </div>
+
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- LÓGICA DE APLICACIÓN, ESTADO, GRÁFICOS Y EXCEL            -->
+  <!-- ========================================================= -->
+  <script>
+    const DEFAULT_CLOUD_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbyh5xQur5mTUOzX1yPHvwQ-Nh3_Y1KLDuzqiwYDv76dQkANZ8LSXmxVDP5It8VCe0XLiA/exec';
+
+    function refreshIcons() {
+      try {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      } catch (e) {}
+    }
+
+    function formatCOP(value) {
+      const num = Number(value) || 0;
+      try {
+        return new Intl.NumberFormat('es-CO', {
+          style: 'currency',
+          currency: 'COP',
+          maximumFractionDigits: 0
+        }).format(num);
+      } catch (e) {
+        return '$' + num.toLocaleString('es-CO');
+      }
+    }
+
+    /* ===================================================================== */
+    /* NORMALIZADOR ROBUSTO DE FECHAS (EVITA "undefined" Y LEE DD/MM/YYYY)   */
+    /* ===================================================================== */
+    function normalizeDateKey(raw) {
+      if (!raw) return null;
+      const str = String(raw).trim();
+      if (!str) return null;
+
+      // Caso 1: Formato ISO YYYY-MM-DD o YYYY-MM-DDTHH:mm o YYYY/MM/DD
+      const isoMatch = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if (isoMatch) {
+        const y = isoMatch[1];
+        const m = isoMatch[2].padStart(2, '0');
+        const d = isoMatch[3].padStart(2, '0');
+        if (Number(m) >= 1 && Number(m) <= 12 && Number(d) >= 1 && Number(d) <= 31) {
+          return `${y}-${m}-${d}`;
+        }
+      }
+
+      // Caso 2: Formato latino DD/MM/YYYY o DD-MM-YYYY
+      const latMatch = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+      if (latMatch) {
+        const d = latMatch[1].padStart(2, '0');
+        const m = latMatch[2].padStart(2, '0');
+        const y = latMatch[3];
+        if (Number(m) >= 1 && Number(m) <= 12 && Number(d) >= 1 && Number(d) <= 31) {
+          return `${y}-${m}-${d}`;
+        }
+      }
+
+      // Caso 3: Objeto Date parseable estándar
+      const parsed = new Date(str);
+      if (!isNaN(parsed.getTime()) && parsed.getFullYear() >= 2020 && parsed.getFullYear() <= 2100) {
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}`;
+      }
+
+      return null;
+    }
+
+    function getLocalTodayKey() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    }
+
+    function getCurrentLocalDateTimeStr() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    }
+
+    function getRelativeDateStr(daysOffset, hour = 19, minute = 30) {
+      const d = new Date();
+      d.setDate(d.getDate() + daysOffset);
+      d.setHours(hour, minute, 0, 0);
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function getRelativeOnlyDate(daysOffset) {
+      return getRelativeDateStr(daysOffset).split('T')[0];
+    }
+
+    const DEFAULT_PRODUCTS = [
+      { id: 'hope_p1', name: 'Porción Pollo con Champiñón', category: 'Porciones de Pizza', price: 7700, comboPrice: 9000, desc: 'Tipo: Especial' },
+      { id: 'hope_p2', name: 'Porción Hawaiana', category: 'Porciones de Pizza', price: 7500, comboPrice: 8800, desc: 'Tipo: Tradicional' },
+      { id: 'hope_p3', name: 'Porción Jamón y Queso', category: 'Porciones de Pizza', price: 7500, comboPrice: 8800, desc: 'Tipo: Tradicional' },
+
+      { id: 'hope_pc1', name: 'Pizza Mediana (6 porciones)', category: 'Pizzas Completas', price: 39000, comboPrice: null, desc: '3 especial / 3 tradicional' },
+      { id: 'hope_pc2', name: 'Pizza Familiar (8 porciones)', category: 'Pizzas Completas', price: 51600, comboPrice: null, desc: '4 especial / 4 tradicional' },
+      { id: 'hope_pc3', name: 'Pizza Extragrande (12 porciones)', category: 'Pizzas Completas', price: 69900, comboPrice: null, desc: '6 especial / 6 tradicional' },
+
+      { id: 'hope_pan22_1', name: 'Panini Jamón y Queso (22 cm)', category: 'Panini 22 cm', price: 10700, comboPrice: 12500, desc: 'Panini artesanal de 22 cm' },
+      { id: 'hope_pan22_2', name: 'Panini Pollo y Jamón (22 cm)', category: 'Panini 22 cm', price: 15000, comboPrice: 16000, desc: 'Panini artesanal de 22 cm' },
+      { id: 'hope_pan22_3', name: 'Panini Cordero (22 cm)', category: 'Panini 22 cm', price: 16000, comboPrice: 17400, desc: 'Panini artesanal de 22 cm' },
+      { id: 'hope_pan22_4', name: 'Panini Hawaiano (22 cm)', category: 'Panini 22 cm', price: 13000, comboPrice: 14800, desc: 'Panini artesanal de 22 cm' },
+
+      { id: 'hope_panjr_1', name: 'Panini Jr Jamón y Queso', category: 'Panini Jr', price: 6900, comboPrice: 8700, desc: 'Tamaño Junior' },
+      { id: 'hope_panjr_2', name: 'Panini Jr Pollo y Jamón', category: 'Panini Jr', price: 9800, comboPrice: 10800, desc: 'Tamaño Junior' },
+      { id: 'hope_panjr_3', name: 'Panini Jr Cordero', category: 'Panini Jr', price: 10500, comboPrice: 11900, desc: 'Tamaño Junior' },
+      { id: 'hope_panjr_4', name: 'Panini Jr Hawaiano', category: 'Panini Jr', price: 8500, comboPrice: 10300, desc: 'Tamaño Junior' },
+
+      { id: 'hope_add_1', name: 'Adición Queso', category: 'Adiciones Panini', price: 1500, comboPrice: null, desc: 'Extra queso para Panini' },
+      { id: 'hope_add_2', name: 'Adición Piña', category: 'Adiciones Panini', price: 1500, comboPrice: null, desc: 'Extra piña para Panini' },
+      { id: 'hope_add_3', name: 'Adición Pollo', category: 'Adiciones Panini', price: 3500, comboPrice: null, desc: 'Extra pollo para Panini' },
+
+      { id: 'hope_beb_1', name: 'Vaso Gaseosa 9 onz', category: 'Bebidas', price: 2000, comboPrice: null, desc: 'Bebida fría 9 onzas' }
+    ];
+
+    let appState = {
+      activeTab: 'pos',
+      posCategory: 'Todas',
+      posComboMode: false,
+      manualDatetime: false,
+      ledgerSubtab: 'ingresos',
+      products: [...DEFAULT_PRODUCTS],
+      sales: [],
+      expenses: [],
+      cart: [],
+      webhookUrl: DEFAULT_CLOUD_WEBHOOK_URL,
+      lastCheckedDateKey: getLocalTodayKey()
+    };
+
+    let charts = {
+      monthly: null,
+      categories: null,
+      daily: null
+    };
+
+    let memoryFallback = {};
+    const safeStorage = {
+      get: (key) => {
+        try {
+          return window.localStorage.getItem(key);
+        } catch (e) {
+          return memoryFallback[key] || null;
+        }
+      },
+      set: (key, val) => {
+        memoryFallback[key] = val;
+        try {
+          window.localStorage.setItem(key, val);
+        } catch (e) {}
+      }
+    };
+
+    function loadState() {
+      const saved = safeStorage.get('pizzeria_hope_pos_v3');
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          appState.products = (Array.isArray(parsed.products) && parsed.products.length > 0)
+            ? parsed.products
+            : [...DEFAULT_PRODUCTS];
+          appState.sales = Array.isArray(parsed.sales) ? parsed.sales : [];
+          appState.expenses = Array.isArray(parsed.expenses) ? parsed.expenses : [];
+          appState.webhookUrl = parsed.webhookUrl || DEFAULT_CLOUD_WEBHOOK_URL;
+        } catch (err) {
+          appState.products = [...DEFAULT_PRODUCTS];
+          appState.sales = [];
+          appState.expenses = [];
+          appState.webhookUrl = DEFAULT_CLOUD_WEBHOOK_URL;
+        }
+      } else {
+        appState.products = [...DEFAULT_PRODUCTS];
+        appState.sales = [];
+        appState.expenses = [];
+        appState.webhookUrl = DEFAULT_CLOUD_WEBHOOK_URL;
+        saveState();
+      }
+      const webhookInput = document.getElementById('cloud-webhook-url');
+      if (webhookInput) webhookInput.value = appState.webhookUrl || '';
+      updateCloudStatusBadge();
+    }
+
+    function saveState() {
+      safeStorage.set('pizzeria_hope_pos_v3', JSON.stringify({
+        products: appState.products,
+        sales: appState.sales,
+        expenses: appState.expenses,
+        webhookUrl: appState.webhookUrl
+      }));
+    }
+
+    function updateLiveClockDisplay() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const formatted = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      const el = document.getElementById('live-clock-display');
+      if (el && !appState.manualDatetime) {
+        el.textContent = formatted;
+      }
+
+      // Detectar cambio de día a medianoche para reiniciar automáticamente "Hoy: $0"
+      const currentTodayKey = getLocalTodayKey();
+      if (appState.lastCheckedDateKey !== currentTodayKey) {
+        appState.lastCheckedDateKey = currentTodayKey;
+        updateHeaderTodaySales();
+        if (appState.activeTab === 'dashboard') {
+          renderDashboard();
+        }
+      }
+    }
+
+    function toggleManualDatetime() {
+      appState.manualDatetime = !appState.manualDatetime;
+      const wrapper = document.getElementById('manual-datetime-wrapper');
+      const btn = document.getElementById('btn-toggle-manual-dt');
+      const clockEl = document.getElementById('live-clock-display');
+
+      if (appState.manualDatetime) {
+        wrapper.classList.remove('hidden');
+        btn.classList.add('hidden');
+        if (clockEl) clockEl.textContent = 'Modo manual';
+        setDefaultDateTimeInputs();
+      } else {
+        wrapper.classList.add('hidden');
+        btn.classList.remove('hidden');
+        updateLiveClockDisplay();
+      }
+    }
+
+    function resetToLiveDatetime() {
+      appState.manualDatetime = false;
+      const wrapper = document.getElementById('manual-datetime-wrapper');
+      const btn = document.getElementById('btn-toggle-manual-dt');
+      if (wrapper) wrapper.classList.add('hidden');
+      if (btn) btn.classList.remove('hidden');
+      updateLiveClockDisplay();
+    }
+
+    function setDefaultDateTimeInputs() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const localDatetime = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      const localDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+      const saleInput = document.getElementById('sale-datetime');
+      if (saleInput) saleInput.value = localDatetime;
+
+      const expInput = document.getElementById('exp-date');
+      if (expInput) expInput.value = localDate;
+    }
+
+    /* ===================================================================== */
+    /* 1. PUNTO DE VENTA (POS RÁPIDO PIZZERÍA HOPE)                          */
+    /* ===================================================================== */
+    function setPosComboMode(isCombo) {
+      appState.posComboMode = isCombo;
+      const btnSin = document.getElementById('btn-mode-sin-combo');
+      const btnCon = document.getElementById('btn-mode-con-combo');
+
+      if (!isCombo) {
+        btnSin.className = 'px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition bg-stone-900 text-white shadow-sm';
+        btnCon.className = 'px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition text-stone-600 hover:text-stone-900 flex items-center gap-1';
+      } else {
+        btnCon.className = 'px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition bg-brand-600 text-white shadow-sm flex items-center gap-1';
+        btnSin.className = 'px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition text-stone-600 hover:text-stone-900';
+      }
+      renderPosCatalog();
+    }
+
+    function setPosCategory(cat) {
+      appState.posCategory = cat;
+      document.querySelectorAll('.pos-cat-btn').forEach(btn => {
+        const active = btn.dataset.cat === cat;
+        btn.className = active
+          ? 'pos-cat-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition bg-stone-900 text-white shadow-sm'
+          : 'pos-cat-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition bg-stone-100 text-stone-600 hover:bg-stone-200';
+      });
+      renderPosCatalog();
+    }
+
+    function getCategoryVisuals(category) {
+      switch (category) {
+        case 'Porciones de Pizza':
+          return { emoji: '🍕', badge: 'bg-orange-50 text-orange-700', short: 'Porción' };
+        case 'Pizzas Completas':
+          return { emoji: '🍕', badge: 'bg-red-50 text-red-700', short: 'Completa' };
+        case 'Panini 22 cm':
+          return { emoji: '🥖', badge: 'bg-amber-50 text-amber-800', short: 'Panini 22cm' };
+        case 'Panini Jr':
+          return { emoji: '🥪', badge: 'bg-yellow-50 text-yellow-800', short: 'Panini Jr' };
+        case 'Adiciones Panini':
+          return { emoji: '🧀', badge: 'bg-emerald-50 text-emerald-700', short: 'Adición' };
+        default:
+          return { emoji: '🥤', badge: 'bg-sky-50 text-sky-700', short: 'Bebida' };
+      }
+    }
+
+    function renderPosCatalog() {
+      const grid = document.getElementById('pos-product-grid');
+      if (!grid) return;
+
+      if (!Array.isArray(appState.products) || appState.products.length === 0) {
+        appState.products = [...DEFAULT_PRODUCTS];
+      }
+
+      const searchEl = document.getElementById('pos-search');
+      const query = (searchEl ? searchEl.value : '').toLowerCase().trim();
+
+      const filtered = appState.products.filter(p => {
+        const matchesCat = appState.posCategory === 'Todas' || p.category === appState.posCategory;
+        const matchesQuery = p.name.toLowerCase().includes(query) || (p.desc || '').toLowerCase().includes(query);
+        return matchesCat && matchesQuery;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl border border-stone-200 p-8 text-center text-stone-500">
+            <p class="text-sm font-bold text-stone-700">No se encontraron productos</p>
+            <p class="text-xs mt-1">Prueba con otro filtro o agrégalo en la pestaña Portafolio.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(prod => {
+        const vis = getCategoryVisuals(prod.category);
+        const hasComboOption = prod.comboPrice !== null && prod.comboPrice !== undefined && Number(prod.comboPrice) > 0;
+        const activePrice = (appState.posComboMode && hasComboOption) ? Number(prod.comboPrice) : Number(prod.price);
+        const modeTag = hasComboOption
+          ? (appState.posComboMode ? '<span class="text-[10px] font-extrabold text-brand-600">Con Combo</span>' : '<span class="text-[10px] font-semibold text-stone-400">Sin Combo</span>')
+          : '<span class="text-[10px] font-semibold text-stone-400">Precio único</span>';
+
+        const qtyInCart = appState.cart
+          .filter(c => c.productId === prod.id)
+          .reduce((acc, c) => acc + c.quantity, 0);
+
+        return `
+          <button type="button" onclick="addToCart('${prod.id}')" class="tap-card text-left bg-white hover:border-brand-400 border ${qtyInCart > 0 ? 'border-brand-500 ring-2 ring-brand-500/20' : 'border-stone-200/90'} rounded-2xl p-3.5 shadow-card flex flex-col justify-between h-full relative group">
+            ${qtyInCart > 0 ? `<span class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-brand-600 text-white text-xs font-extrabold flex items-center justify-center shadow-md">${qtyInCart}</span>` : ''}
+            <div>
+              <div class="flex items-center justify-between gap-1 mb-2">
+                <span class="text-lg">${vis.emoji}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${vis.badge}">${vis.short}</span>
+              </div>
+              <h4 class="font-extrabold text-stone-900 text-xs sm:text-sm leading-snug line-clamp-2 group-hover:text-brand-700 transition">${prod.name}</h4>
+              <p class="text-[11px] text-stone-400 line-clamp-2 mt-1 leading-tight">${prod.desc || ''}</p>
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-stone-100 flex items-end justify-between">
+              <div>
+                ${modeTag}
+                <span class="font-mono font-extrabold text-sm text-stone-900 block leading-tight">${formatCOP(activePrice)}</span>
+              </div>
+              <span class="w-7 h-7 rounded-lg bg-stone-100 group-hover:bg-brand-600 group-hover:text-white text-stone-700 flex items-center justify-center transition shrink-0 font-bold text-base">+</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function addToCart(productId) {
+      const product = appState.products.find(p => p.id === productId);
+      if (!product) return;
+
+      const hasComboOption = product.comboPrice !== null && product.comboPrice !== undefined && Number(product.comboPrice) > 0;
+      const isCombo = hasComboOption && appState.posComboMode;
+      const finalPrice = isCombo ? Number(product.comboPrice) : Number(product.price);
+      const displayName = hasComboOption
+        ? `${product.name} (${isCombo ? 'Con Combo' : 'Sin Combo'})`
+        : product.name;
+
+      const existing = appState.cart.find(item => item.productId === productId && item.isCombo === isCombo);
+      if (existing) {
+        existing.quantity += 1;
+      } else {
+        appState.cart.push({
+          productId: product.id,
+          name: displayName,
+          category: product.category,
+          isCombo: isCombo,
+          quantity: 1,
+          unitPrice: finalPrice
+        });
+      }
+
+      renderPosCatalog();
+      renderCart();
+    }
+
+    function updateCartQty(index, delta) {
+      if (!appState.cart[index]) return;
+      appState.cart[index].quantity += delta;
+      if (appState.cart[index].quantity <= 0) {
+        appState.cart.splice(index, 1);
+      }
+      renderPosCatalog();
+      renderCart();
+    }
+
+    function updateCartPrice(index, newPrice) {
+      if (!appState.cart[index]) return;
+      const parsed = Math.max(0, Number(newPrice) || 0);
+      appState.cart[index].unitPrice = parsed;
+      renderCartTotalsOnly();
+    }
+
+    function clearCart() {
+      appState.cart = [];
+      const notesEl = document.getElementById('sale-notes');
+      if (notesEl) notesEl.value = '';
+      renderPosCatalog();
+      renderCart();
+    }
+
+    function appendNote(text) {
+      const textarea = document.getElementById('sale-notes');
+      if (!textarea) return;
+      const current = textarea.value.trim();
+      if (!current) {
+        textarea.value = text;
+      } else if (!current.includes(text)) {
+        textarea.value = `${current} | ${text}`;
+      }
+    }
+
+    function renderCartTotalsOnly() {
+      const total = appState.cart.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
+      const count = appState.cart.reduce((sum, item) => sum + item.quantity, 0);
+      const totalEl = document.getElementById('cart-total-amount');
+      const countEl = document.getElementById('cart-items-count');
+      if (totalEl) totalEl.textContent = formatCOP(total);
+      if (countEl) countEl.textContent = `${count} ${count === 1 ? 'producto seleccionado' : 'productos seleccionados'}`;
+
+      const floatBar = document.getElementById('mobile-floating-cart-bar');
+      const floatBadge = document.getElementById('floating-cart-badge');
+      const floatTotal = document.getElementById('floating-cart-total');
+      if (floatBar && floatBadge && floatTotal) {
+        if (count > 0 && appState.activeTab === 'pos') {
+          floatBar.classList.remove('hidden');
+          floatBadge.textContent = count;
+          floatTotal.textContent = formatCOP(total);
+        } else {
+          floatBar.classList.add('hidden');
+        }
+      }
+    }
+
+    function scrollToTicket() {
+      const ticketEl = document.getElementById('cart-items-container');
+      if (ticketEl) {
+        ticketEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
+    function renderCart() {
+      const container = document.getElementById('cart-items-container');
+      renderCartTotalsOnly();
+      if (!container) return;
+
+      if (appState.cart.length === 0) {
+        container.innerHTML = `
+          <div class="py-8 text-center text-stone-400">
+            <div class="w-12 h-12 rounded-2xl bg-stone-100 mx-auto flex items-center justify-center mb-2.5 text-xl">
+              🛍️
+            </div>
+            <p class="text-sm font-semibold text-stone-600">Tu orden está vacía</p>
+            <p class="text-xs mt-1">Toca una pizza o panini para agregarlo</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = appState.cart.map((item, idx) => `
+        <div class="p-3 rounded-2xl bg-stone-50 border border-stone-200/80 flex items-center justify-between gap-2.5">
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-extrabold text-stone-900 truncate">${item.name}</p>
+            <div class="flex items-center gap-1.5 mt-1">
+              <span class="text-[11px] text-stone-400">Unit: $</span>
+              <input type="number" min="0" step="100" value="${item.unitPrice}" onchange="updateCartPrice(${idx}, this.value)" class="w-20 px-1.5 py-0.5 bg-white border border-stone-200 rounded-md text-xs font-mono font-bold text-stone-800 focus:outline-none focus:border-brand-500" />
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="updateCartQty(${idx}, -1)" class="w-7 h-7 rounded-lg bg-white border border-stone-200 hover:bg-stone-100 text-stone-700 font-bold flex items-center justify-center">−</button>
+            <span class="w-6 text-center text-xs font-extrabold font-mono">${item.quantity}</span>
+            <button type="button" onclick="updateCartQty(${idx}, 1)" class="w-7 h-7 rounded-lg bg-stone-900 text-white font-bold flex items-center justify-center">+</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function registerSale() {
+      if (appState.cart.length === 0) {
+        showToast('Agrega al menos un producto antes de registrar la venta', 'warning');
+        return;
+      }
+
+      const manualVal = document.getElementById('sale-datetime')?.value;
+      const datetime = (appState.manualDatetime && manualVal)
+        ? manualVal
+        : getCurrentLocalDateTimeStr();
+
+      const notes = document.getElementById('sale-notes').value.trim();
+      const newRecords = [];
+
+      appState.cart.forEach((item, i) => {
+        const record = {
+          id: 'sale_' + Date.now() + '_' + i,
+          datetime,
+          productId: item.productId,
+          productName: item.name,
+          category: item.category,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          total: item.quantity * item.unitPrice,
+          notes
+        };
+        appState.sales.unshift(record);
+        newRecords.push(record);
+      });
+
+      saveState();
+      clearCart();
+      resetToLiveDatetime();
+      setDefaultDateTimeInputs();
+      updateHeaderTodaySales();
+      renderLedgerTables();
+
+      const grandTotal = newRecords.reduce((a, b) => a + b.total, 0);
+      showToast(`Venta registrada por ${formatCOP(grandTotal)}`, 'success');
+
+      if (appState.webhookUrl) {
+        pushRecordsToWebhook({ sheet: 'Ingresos', rows: newRecords });
+      }
+    }
+
+    /* ===================================================================== */
+    /* 2. DASHBOARD & GRÁFICOS ANALÍTICOS (GENERAL, POR AÑO Y POR MES)       */
+    /* ===================================================================== */
+    function getAvailableMonthsAndYears() {
+      const monthsSet = new Set();
+      const yearsSet = new Set();
+      const now = new Date();
+      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const currentYear = String(now.getFullYear());
+
+      monthsSet.add(currentMonth);
+      yearsSet.add(currentYear);
+
+      appState.sales.forEach(s => {
+        const key = normalizeDateKey(s.datetime);
+        if (key) {
+          monthsSet.add(key.slice(0, 7));
+          yearsSet.add(key.slice(0, 4));
+        }
+      });
+
+      appState.expenses.forEach(e => {
+        const key = normalizeDateKey(e.date);
+        if (key) {
+          monthsSet.add(key.slice(0, 7));
+          yearsSet.add(key.slice(0, 4));
+        }
+      });
+
+      return {
+        months: Array.from(monthsSet).sort().reverse(),
+        years: Array.from(yearsSet).sort().reverse()
+      };
+    }
+
+    function formatPeriodLabel(val) {
+      if (!val || val === 'ALL') return 'Resumen General (Todos los meses)';
+      if (val.startsWith('YEAR:')) {
+        return `Año Completo ${val.replace('YEAR:', '')}`;
+      }
+      if (/^\d{4}-\d{2}$/.test(val)) {
+        const [y, m] = val.split('-');
+        const names = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+        const monthName = names[Number(m) - 1] || m;
+        return `${monthName} ${y}`;
+      }
+      return val;
+    }
+
+    function populateMonthSelectors() {
+      const { months, years } = getAvailableMonthsAndYears();
+      const dashSel = document.getElementById('dashboard-month-filter');
+      const excelSel = document.getElementById('excel-export-month');
+
+      const optionsHtml = `
+        <option value="ALL">📊 Resumen General (Todos los meses)</option>
+        <optgroup label="Por Año">
+          ${years.map(y => `<option value="YEAR:${y}">📅 Año ${y}</option>`).join('')}
+        </optgroup>
+        <optgroup label="Por Mes">
+          ${months.map(m => `<option value="${m}">${formatPeriodLabel(m)}</option>`).join('')}
+        </optgroup>
+      `;
+
+      if (dashSel) {
+        const prev = dashSel.value;
+        dashSel.innerHTML = optionsHtml;
+        if (prev && Array.from(dashSel.options).some(o => o.value === prev)) {
+          dashSel.value = prev;
+        } else {
+          dashSel.value = months[0];
+        }
+      }
+
+      if (excelSel) {
+        const prevEx = excelSel.value;
+        excelSel.innerHTML = optionsHtml;
+        if (prevEx && Array.from(excelSel.options).some(o => o.value === prevEx)) {
+          excelSel.value = prevEx;
+        } else {
+          excelSel.value = 'ALL';
+        }
+      }
+    }
+
+    function matchesPeriodFilter(rawDateStr, filterVal) {
+      if (!filterVal || filterVal === 'ALL') return true;
+      const key = normalizeDateKey(rawDateStr);
+      if (!key) return false;
+      if (filterVal.startsWith('YEAR:')) {
+        const targetYear = filterVal.replace('YEAR:', '');
+        return key.startsWith(targetYear);
+      }
+      return key.startsWith(filterVal);
+    }
+
+    function renderDashboard() {
+      const dashSel = document.getElementById('dashboard-month-filter');
+      const { months } = getAvailableMonthsAndYears();
+      const selectedPeriod = (dashSel && dashSel.value) || months[0];
+      const todayKey = getLocalTodayKey();
+
+      // Ventas acumuladas del día calendario actual (00:00 a 23:59)
+      const todaySales = appState.sales.filter(s => normalizeDateKey(s.datetime) === todayKey);
+      const todayTotal = todaySales.reduce((a, b) => a + Number(b.total || 0), 0);
+
+      // Filtrado según periodo seleccionado (General, Año o Mes)
+      const filteredSales = appState.sales.filter(s => matchesPeriodFilter(s.datetime, selectedPeriod));
+      const filteredExpenses = appState.expenses.filter(e => matchesPeriodFilter(e.date, selectedPeriod));
+
+      const totalIncome = filteredSales.reduce((a, b) => a + Number(b.total || 0), 0);
+      const totalUnits = filteredSales.reduce((a, b) => a + Number(b.quantity || 0), 0);
+      const totalExpense = filteredExpenses.reduce((a, b) => a + Number(b.amount || 0), 0);
+      const netProfit = totalIncome - totalExpense;
+      const margin = totalIncome > 0 ? Math.round((netProfit / totalIncome) * 100) : 0;
+      const avgTicket = filteredSales.length > 0 ? Math.round(totalIncome / filteredSales.length) : 0;
+
+      const productCounts = {};
+      filteredSales.forEach(s => {
+        productCounts[s.productName] = (productCounts[s.productName] || 0) + Number(s.quantity || 0);
+      });
+      const topEntry = Object.entries(productCounts).sort((a, b) => b[1] - a[1])[0];
+
+      // Etiquetas dinámicas según el filtro elegido
+      const isAll = selectedPeriod === 'ALL';
+      const isYear = selectedPeriod.startsWith('YEAR:');
+      const scopeSuffix = isAll ? 'General' : (isYear ? selectedPeriod.replace('YEAR:', '') : 'del Mes');
+
+      document.getElementById('dashboard-period-subtitle').textContent = `Mostrando: ${formatPeriodLabel(selectedPeriod)}`;
+      document.getElementById('kpi-label-income').textContent = `Ingresos (${scopeSuffix})`;
+      document.getElementById('kpi-label-expenses').textContent = `Gastos (${scopeSuffix})`;
+      document.getElementById('kpi-label-profit').textContent = `Utilidad Neta (${scopeSuffix})`;
+
+      document.getElementById('kpi-today-sales').textContent = formatCOP(todayTotal);
+      document.getElementById('kpi-today-count').textContent = `${todaySales.length} líneas vendidas hoy (${todayKey})`;
+      document.getElementById('kpi-month-sales').textContent = formatCOP(totalIncome);
+      document.getElementById('kpi-month-units').textContent = `${totalUnits} unidades vendidas`;
+      document.getElementById('kpi-month-expenses').textContent = formatCOP(totalExpense);
+      document.getElementById('kpi-month-exp-count').textContent = `${filteredExpenses.length} egresos registrados`;
+      document.getElementById('kpi-net-profit').textContent = formatCOP(netProfit);
+      document.getElementById('kpi-margin').textContent = `Margen neto: ${margin}%`;
+      document.getElementById('kpi-avg-ticket').textContent = formatCOP(avgTicket);
+      document.getElementById('kpi-top-product').textContent = topEntry ? topEntry[0] : 'Sin ventas aún';
+      document.getElementById('kpi-top-product-qty').textContent = topEntry ? `${topEntry[1]} unidades vendidas` : '0 vendidos en el periodo';
+
+      renderDashboardCharts(selectedPeriod, filteredSales);
+    }
+
+    function renderDashboardCharts(selectedPeriod, filteredSales) {
+      if (typeof Chart === 'undefined') return;
+
+      const { months } = getAvailableMonthsAndYears();
+      let monthsToPlot = months.slice().reverse();
+
+      if (selectedPeriod.startsWith('YEAR:')) {
+        const y = selectedPeriod.replace('YEAR:', '');
+        const yearMonths = monthsToPlot.filter(m => m.startsWith(y));
+        monthsToPlot = yearMonths.length > 0 ? yearMonths : monthsToPlot;
+      } else if (selectedPeriod !== 'ALL') {
+        monthsToPlot = monthsToPlot.slice(-6);
+      }
+
+      const monthlyIncomeSeries = monthsToPlot.map(m =>
+        appState.sales.filter(s => (normalizeDateKey(s.datetime) || '').startsWith(m)).reduce((a, b) => a + Number(b.total || 0), 0)
+      );
+      const monthlyExpenseSeries = monthsToPlot.map(m =>
+        appState.expenses.filter(e => (normalizeDateKey(e.date) || '').startsWith(m)).reduce((a, b) => a + Number(b.amount || 0), 0)
+      );
+
+      if (charts.monthly) charts.monthly.destroy();
+      charts.monthly = new Chart(document.getElementById('chart-monthly'), {
+        type: 'bar',
+        data: {
+          labels: monthsToPlot.map(formatPeriodLabel),
+          datasets: [
+            { label: 'Ingresos', data: monthlyIncomeSeries, backgroundColor: '#ea580c', borderRadius: 8 },
+            { label: 'Gastos', data: monthlyExpenseSeries, backgroundColor: '#e11d48', borderRadius: 8 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { usePointStyle: true, font: { family: 'Plus Jakarta Sans', weight: 'bold', size: 11 } } },
+            tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${formatCOP(ctx.raw)}` } }
+          },
+          scales: {
+            y: { beginAtZero: true, ticks: { callback: (v) => '$' + (v / 1000) + 'k' } }
+          }
+        }
+      });
+
+      const catTotals = {
+        'Porciones de Pizza': 0,
+        'Pizzas Completas': 0,
+        'Panini 22 cm': 0,
+        'Panini Jr': 0,
+        'Adiciones Panini': 0,
+        'Bebidas': 0
+      };
+      filteredSales.forEach(s => {
+        if (catTotals[s.category] !== undefined) {
+          catTotals[s.category] += Number(s.total || 0);
+        } else {
+          catTotals['Bebidas'] += Number(s.total || 0);
+        }
+      });
+
+      const activeCatEntries = Object.entries(catTotals).filter(([_, val]) => val > 0);
+      const donutLabels = activeCatEntries.length > 0 ? activeCatEntries.map(e => e[0]) : Object.keys(catTotals);
+      const donutData = activeCatEntries.length > 0 ? activeCatEntries.map(e => e[1]) : Object.values(catTotals);
+
+      if (charts.categories) charts.categories.destroy();
+      charts.categories = new Chart(document.getElementById('chart-categories'), {
+        type: 'doughnut',
+        data: {
+          labels: donutLabels,
+          datasets: [{
+            data: donutData,
+            backgroundColor: ['#ea580c', '#dc2626', '#f59e0b', '#eab308', '#4d7c3f', '#0284c7'],
+            borderWidth: 0,
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '64%',
+          plugins: {
+            legend: { position: 'bottom', labels: { usePointStyle: true, padding: 12, font: { family: 'Plus Jakarta Sans', weight: 'bold', size: 10 } } },
+            tooltip: { callbacks: { label: (ctx) => `${ctx.label}: ${formatCOP(ctx.raw)}` } }
+          }
+        }
+      });
+
+      // Si es Resumen General o Año Completo agrupa por mes; si es un mes específico muestra día a día
+      const trendMap = {};
+      const groupByMonth = (selectedPeriod === 'ALL' || selectedPeriod.startsWith('YEAR:'));
+      filteredSales.forEach(s => {
+        const key = normalizeDateKey(s.datetime);
+        if (key) {
+          const bucket = groupByMonth ? key.slice(0, 7) : key;
+          trendMap[bucket] = (trendMap[bucket] || 0) + Number(s.total || 0);
+        }
+      });
+      const sortedBuckets = Object.keys(trendMap).sort();
+
+      if (charts.daily) charts.daily.destroy();
+      charts.daily = new Chart(document.getElementById('chart-daily'), {
+        type: 'line',
+        data: {
+          labels: sortedBuckets.map(b => groupByMonth ? formatPeriodLabel(b) : b.slice(5)),
+          datasets: [{
+            label: groupByMonth ? 'Ventas Mensuales' : 'Ventas Diarias',
+            data: sortedBuckets.map(b => trendMap[b]),
+            borderColor: '#ea580c',
+            backgroundColor: 'rgba(234, 88, 12, 0.12)',
+            fill: true,
+            tension: 0.35,
+            pointRadius: 4,
+            pointBackgroundColor: '#ea580c'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: (ctx) => `Ventas: ${formatCOP(ctx.raw)}` } }
+          },
+          scales: {
+            y: { beginAtZero: true, ticks: { callback: (v) => '$' + (v / 1000) + 'k' } }
+          }
+        }
+      });
+    }
+
+    /* ===================================================================== */
+    /* 3. HISTORIAL DE MOVIMIENTOS, GASTOS Y EXCEL (.XLSX)                   */
+    /* ===================================================================== */
+    function switchLedgerSubtab(sub) {
+      appState.ledgerSubtab = sub;
+      const btnIng = document.getElementById('subtab-ingresos');
+      const btnGas = document.getElementById('subtab-gastos');
+      const panelIng = document.getElementById('panel-ingresos');
+      const panelGas = document.getElementById('panel-gastos');
+
+      if (sub === 'ingresos') {
+        btnIng.className = 'px-5 py-2.5 rounded-xl text-xs font-extrabold transition bg-white text-stone-900 shadow-sm flex items-center gap-2';
+        btnGas.className = 'px-5 py-2.5 rounded-xl text-xs font-extrabold transition text-stone-600 hover:text-stone-900 flex items-center gap-2';
+        panelIng.classList.remove('hidden');
+        panelGas.classList.add('hidden');
+      } else {
+        btnGas.className = 'px-5 py-2.5 rounded-xl text-xs font-extrabold transition bg-white text-stone-900 shadow-sm flex items-center gap-2';
+        btnIng.className = 'px-5 py-2.5 rounded-xl text-xs font-extrabold transition text-stone-600 hover:text-stone-900 flex items-center gap-2';
+        panelGas.classList.remove('hidden');
+        panelIng.classList.add('hidden');
+      }
+    }
+
+    function toggleExpenseForm() {
+      const card = document.getElementById('expense-form-card');
+      if (card) card.classList.toggle('hidden');
+    }
+
+    function registerExpense(e) {
+      e.preventDefault();
+      const date = document.getElementById('exp-date').value;
+      const category = document.getElementById('exp-category').value;
+      const concept = document.getElementById('exp-concept').value.trim();
+      const amount = Number(document.getElementById('exp-amount').value);
+      const notes = document.getElementById('exp-notes').value.trim();
+
+      if (!date || !concept || amount <= 0) return;
+
+      const newExpense = {
+        id: 'exp_' + Date.now(),
+        date,
+        category,
+        concept,
+        amount,
+        notes
+      };
+
+      appState.expenses.unshift(newExpense);
+      saveState();
+
+      document.getElementById('exp-concept').value = '';
+      document.getElementById('exp-amount').value = '';
+      document.getElementById('exp-notes').value = '';
+      toggleExpenseForm();
+      switchLedgerSubtab('gastos');
+      renderLedgerTables();
+
+      showToast(`Gasto registrado: ${formatCOP(amount)}`, 'success');
+
+      if (appState.webhookUrl) {
+        pushRecordsToWebhook({ sheet: 'Gastos', rows: [newExpense] });
+      }
+    }
+
+    function deleteRecord(type, id) {
+      if (type === 'ingreso') {
+        appState.sales = appState.sales.filter(s => s.id !== id);
+      } else {
+        appState.expenses = appState.expenses.filter(e => e.id !== id);
+      }
+      saveState();
+      updateHeaderTodaySales();
+      renderLedgerTables();
+      showToast('Registro eliminado localmente', 'info');
+    }
+
+    function renderLedgerTables() {
+      const cIng = document.getElementById('count-ingresos');
+      const cGas = document.getElementById('count-gastos');
+      if (cIng) cIng.textContent = appState.sales.length;
+      if (cGas) cGas.textContent = appState.expenses.length;
+
+      const qIng = (document.getElementById('filter-ingresos-search')?.value || '').toLowerCase();
+      const filteredSales = appState.sales.filter(s =>
+        (s.productName || '').toLowerCase().includes(qIng) ||
+        (s.notes || '').toLowerCase().includes(qIng) ||
+        (s.category || '').toLowerCase().includes(qIng)
+      );
+
+      const tbodyIng = document.getElementById('tbody-ingresos');
+      if (tbodyIng) {
+        tbodyIng.innerHTML = filteredSales.length === 0
+          ? `<tr><td colspan="8" class="py-8 text-center text-stone-400">No hay ventas registradas con ese filtro</td></tr>`
+          : filteredSales.map(s => `
+            <tr class="hover:bg-stone-50/80 transition">
+              <td class="py-3 px-4 font-mono text-[11px] text-stone-500 whitespace-nowrap">${(s.datetime || '').replace('T', ' ')}</td>
+              <td class="py-3 px-4 font-bold text-stone-900">${s.productName}</td>
+              <td class="py-3 px-4 hidden md:table-cell text-stone-500">${s.category}</td>
+              <td class="py-3 px-4 text-center font-mono font-bold">${s.quantity}</td>
+              <td class="py-3 px-4 text-right font-mono text-stone-600 hidden sm:table-cell">${formatCOP(s.unitPrice)}</td>
+              <td class="py-3 px-4 text-right font-mono font-extrabold text-emerald-700">${formatCOP(s.total)}</td>
+              <td class="py-3 px-4 text-stone-500 max-w-xs truncate">${s.notes || '—'}</td>
+              <td class="py-3 px-3 text-center">
+                <button type="button" onclick="deleteRecord('ingreso', '${s.id}')" class="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Eliminar">✕</button>
+              </td>
+            </tr>
+          `).join('');
+      }
+
+      const qGas = (document.getElementById('filter-gastos-search')?.value || '').toLowerCase();
+      const filteredExpenses = appState.expenses.filter(e =>
+        (e.concept || '').toLowerCase().includes(qGas) ||
+        (e.category || '').toLowerCase().includes(qGas) ||
+        (e.notes || '').toLowerCase().includes(qGas)
+      );
+
+      const tbodyGas = document.getElementById('tbody-gastos');
+      if (tbodyGas) {
+        tbodyGas.innerHTML = filteredExpenses.length === 0
+          ? `<tr><td colspan="6" class="py-8 text-center text-stone-400">No hay gastos registrados con ese filtro</td></tr>`
+          : filteredExpenses.map(e => `
+            <tr class="hover:bg-stone-50/80 transition">
+              <td class="py-3 px-4 font-mono text-[11px] text-stone-500 whitespace-nowrap">${e.date}</td>
+              <td class="py-3 px-4 font-semibold text-stone-700">${e.category}</td>
+              <td class="py-3 px-4 font-bold text-stone-900">${e.concept}</td>
+              <td class="py-3 px-4 text-right font-mono font-extrabold text-rose-600">${formatCOP(e.amount)}</td>
+              <td class="py-3 px-4 text-stone-500 max-w-xs truncate">${e.notes || '—'}</td>
+              <td class="py-3 px-3 text-center">
+                <button type="button" onclick="deleteRecord('gasto', '${e.id}')" class="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Eliminar">✕</button>
+              </td>
+            </tr>
+          `).join('');
+      }
+    }
+
+    function exportExcelWorkbook() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Cargando librería Excel, intenta de nuevo en un segundo', 'warning');
+        return;
+      }
+      const periodFilter = document.getElementById('excel-export-month')?.value || 'ALL';
+
+      const salesToExport = appState.sales.filter(s => matchesPeriodFilter(s.datetime, periodFilter));
+      const expensesToExport = appState.expenses.filter(e => matchesPeriodFilter(e.date, periodFilter));
+
+      const ingresosRows = salesToExport.map(s => ({
+        'Fecha y Hora': (s.datetime || '').replace('T', ' '),
+        'Producto': s.productName,
+        'Categoría': s.category,
+        'Cantidad': Number(s.quantity || 0),
+        'Precio Unitario': Number(s.unitPrice || 0),
+        'Total': Number(s.total || 0),
+        'Observaciones': s.notes || ''
+      }));
+
+      const gastosRows = expensesToExport.map(e => ({
+        'Fecha': e.date,
+        'Categoría': e.category,
+        'Concepto': e.concept,
+        'Valor': Number(e.amount || 0),
+        'Observaciones': e.notes || ''
+      }));
+
+      const totalIngresos = salesToExport.reduce((a, b) => a + Number(b.total || 0), 0);
+      const totalGastos = expensesToExport.reduce((a, b) => a + Number(b.amount || 0), 0);
+      const resumenRows = [
+        { 'Indicador': 'Negocio', 'Valor': 'PIZZERÍA HOPE — Cada porción, una alegría' },
+        { 'Indicador': 'Periodo Reportado', 'Valor': formatPeriodLabel(periodFilter) },
+        { 'Indicador': 'Total Ingresos (Ventas)', 'Valor': totalIngresos },
+        { 'Indicador': 'Total Gastos (Egresos)', 'Valor': totalGastos },
+        { 'Indicador': 'Utilidad Neta', 'Valor': totalIngresos - totalGastos }
+      ];
+
+      const wb = XLSX.utils.book_new();
+      const wsIngresos = XLSX.utils.json_to_sheet(ingresosRows.length ? ingresosRows : [{ 'Fecha y Hora': '', 'Producto': '', 'Categoría': '', 'Cantidad': 0, 'Precio Unitario': 0, 'Total': 0, 'Observaciones': '' }]);
+      const wsGastos = XLSX.utils.json_to_sheet(gastosRows.length ? gastosRows : [{ 'Fecha': '', 'Categoría': '', 'Concepto': '', 'Valor': 0, 'Observaciones': '' }]);
+      const wsResumen = XLSX.utils.json_to_sheet(resumenRows);
+
+      XLSX.utils.book_append_sheet(wb, wsIngresos, 'Ingresos');
+      XLSX.utils.book_append_sheet(wb, wsGastos, 'Gastos');
+      XLSX.utils.book_append_sheet(wb, wsResumen, 'Resumen');
+
+      const cleanTag = periodFilter === 'ALL' ? 'General' : periodFilter.replace(':', '_');
+      const fileName = `Pizzeria_Hope_Reporte_${cleanTag}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+
+      showToast(`Excel descargado: ${fileName}`, 'success');
+    }
+
+    function handleExcelImport(event) {
+      const file = event.target.files?.[0];
+      if (!file || typeof XLSX === 'undefined') return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+
+          let importedSales = 0;
+          let importedExpenses = 0;
+
+          const ingSheetName = workbook.SheetNames.find(n => n.toLowerCase().includes('ingreso')) || workbook.SheetNames[0];
+          if (ingSheetName) {
+            const rows = XLSX.utils.sheet_to_json(workbook.Sheets[ingSheetName]);
+            rows.forEach((r, idx) => {
+              const prod = r['Producto'] || r['producto'];
+              const total = Number(r['Total'] || r['total'] || 0);
+              if (prod && total > 0) {
+                appState.sales.unshift({
+                  id: 'imp_s_' + Date.now() + '_' + idx,
+                  datetime: String(r['Fecha y Hora'] || r['Fecha'] || getRelativeDateStr(0)).replace(' ', 'T'),
+                  productId: 'imported',
+                  productName: String(prod),
+                  category: String(r['Categoría'] || r['Categoria'] || 'Porciones de Pizza'),
+                  quantity: Number(r['Cantidad'] || 1),
+                  unitPrice: Number(r['Precio Unitario'] || total),
+                  total,
+                  notes: String(r['Observaciones'] || '')
+                });
+                importedSales++;
+              }
+            });
+          }
+
+          const gasSheetName = workbook.SheetNames.find(n => n.toLowerCase().includes('gasto')) || workbook.SheetNames[1];
+          if (gasSheetName) {
+            const rows = XLSX.utils.sheet_to_json(workbook.Sheets[gasSheetName]);
+            rows.forEach((r, idx) => {
+              const concept = r['Concepto'] || r['concepto'];
+              const amount = Number(r['Valor'] || r['valor'] || r['Monto'] || 0);
+              if (concept && amount > 0) {
+                const normDate = normalizeDateKey(r['Fecha']) || getRelativeOnlyDate(0);
+                appState.expenses.unshift({
+                  id: 'imp_e_' + Date.now() + '_' + idx,
+                  date: normDate,
+                  category: String(r['Categoría'] || r['Categoria'] || 'Insumos / Alimentos'),
+                  concept: String(concept),
+                  amount,
+                  notes: String(r['Observaciones'] || '')
+                });
+                importedExpenses++;
+              }
+            });
+          }
+
+          saveState();
+          renderAll();
+          showToast(`Importado: ${importedSales} ingresos y ${importedExpenses} gastos`, 'success');
+        } catch (err) {
+          showToast('No se pudo leer el archivo Excel. Verifica el formato .xlsx', 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    /* ===================================================================== */
+    /* 4. PORTAFOLIO & CONEXIÓN GOOGLE SHEETS (NUBE BIDIRECCIONAL JSONP)     */
+    /* ===================================================================== */
+    function renderPortfolioList() {
+      const container = document.getElementById('portfolio-list');
+      const countEl = document.getElementById('portfolio-count');
+      if (countEl) countEl.textContent = appState.products.length;
+      if (!container) return;
+
+      container.innerHTML = appState.products.map(p => {
+        const vis = getCategoryVisuals(p.category);
+        const hasCombo = p.comboPrice !== null && p.comboPrice !== undefined && Number(p.comboPrice) > 0;
+        return `
+          <div class="p-4 rounded-2xl border border-stone-200/90 bg-stone-50/50 flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span>${vis.emoji}</span>
+                <span class="text-[11px] font-bold text-stone-500">${p.category}</span>
+              </div>
+              <h5 class="font-extrabold text-stone-900 text-sm mt-1 truncate">${p.name}</h5>
+              <p class="text-xs text-stone-500 line-clamp-1 mt-0.5">${p.desc || 'Sin descripción'}</p>
+              <div class="flex flex-wrap items-center gap-2 mt-2">
+                <span class="font-mono font-extrabold text-xs px-2 py-0.5 rounded-md bg-white border border-stone-200 text-stone-900">
+                  ${hasCombo ? 'Sin Combo:' : 'Precio:'} ${formatCOP(p.price)}
+                </span>
+                ${hasCombo ? `<span class="font-mono font-extrabold text-xs px-2 py-0.5 rounded-md bg-brand-50 border border-brand-200 text-brand-700">Con Combo: ${formatCOP(p.comboPrice)}</span>` : ''}
+              </div>
+            </div>
+            <div class="flex flex-col gap-1.5 shrink-0">
+              <button type="button" onclick="editProduct('${p.id}')" class="p-2 rounded-xl bg-white border border-stone-200 hover:border-brand-500 text-stone-600 hover:text-brand-600 transition text-xs font-bold" title="Editar">✎</button>
+              <button type="button" onclick="deleteProduct('${p.id}')" class="p-2 rounded-xl bg-white border border-stone-200 hover:border-rose-500 text-stone-600 hover:text-rose-600 transition text-xs font-bold" title="Eliminar">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function saveProduct(e) {
+      e.preventDefault();
+      const id = document.getElementById('prod-id').value;
+      const name = document.getElementById('prod-name').value.trim();
+      const category = document.getElementById('prod-category').value;
+      const price = Number(document.getElementById('prod-price').value);
+      const comboRaw = document.getElementById('prod-combo-price').value;
+      const comboPrice = comboRaw !== '' && Number(comboRaw) > 0 ? Number(comboRaw) : null;
+      const desc = document.getElementById('prod-desc').value.trim();
+
+      if (!name || price <= 0) return;
+
+      if (id) {
+        const idx = appState.products.findIndex(p => p.id === id);
+        if (idx !== -1) {
+          appState.products[idx] = { id, name, category, price, comboPrice, desc };
+          showToast('Ítem actualizado en el menú de Pizzería Hope', 'success');
+        }
+      } else {
+        appState.products.unshift({
+          id: 'hope_' + Date.now(),
+          name,
+          category,
+          price,
+          comboPrice,
+          desc
+        });
+        showToast('Nuevo ítem agregado al menú de Pizzería Hope', 'success');
+      }
+
+      saveState();
+      resetProductForm();
+      renderPortfolioList();
+      renderPosCatalog();
+    }
+
+    function editProduct(id) {
+      const p = appState.products.find(item => item.id === id);
+      if (!p) return;
+      document.getElementById('product-form-title').textContent = 'Editar Ítem del Menú';
+      document.getElementById('prod-id').value = p.id;
+      document.getElementById('prod-name').value = p.name;
+      document.getElementById('prod-category').value = p.category;
+      document.getElementById('prod-price').value = p.price;
+      document.getElementById('prod-combo-price').value = p.comboPrice || '';
+      document.getElementById('prod-desc').value = p.desc || '';
+      document.getElementById('prod-name').focus();
+    }
+
+    function resetProductForm() {
+      document.getElementById('product-form-title').textContent = 'Agregar Ítem al Menú Hope';
+      document.getElementById('prod-id').value = '';
+      document.getElementById('prod-name').value = '';
+      document.getElementById('prod-price').value = '';
+      document.getElementById('prod-combo-price').value = '';
+      document.getElementById('prod-desc').value = '';
+    }
+
+    function deleteProduct(id) {
+      openModal({
+        title: '¿Eliminar producto del menú?',
+        subtitle: 'Esta acción quitará el ítem del catálogo POS',
+        body: `<p>¿Estás seguro de eliminar este producto del portafolio de <strong>PIZZERÍA HOPE</strong>? El historial de ventas anteriores no se verá afectado.</p>`,
+        footer: `
+          <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition">Cancelar</button>
+          <button type="button" onclick="executeDeleteProduct('${id}')" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">Sí, Eliminar</button>
+        `
+      });
+    }
+
+    function executeDeleteProduct(id) {
+      appState.products = appState.products.filter(p => p.id !== id);
+      saveState();
+      renderPortfolioList();
+      renderPosCatalog();
+      closeModal();
+      showToast('Producto eliminado del catálogo', 'info');
+    }
+
+    function saveWebhookUrl() {
+      const url = document.getElementById('cloud-webhook-url').value.trim();
+      appState.webhookUrl = url;
+      saveState();
+      updateCloudStatusBadge();
+      showToast(url ? 'Enlace de Google Sheets guardado' : 'Enlace de nube desconectado', 'success');
+      if (url) syncAllToCloud();
+    }
+
+    function updateCloudStatusBadge() {
+      const badge = document.getElementById('sidebar-cloud-badge');
+      if (!badge) return;
+      if (appState.webhookUrl) {
+        badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300';
+        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Conectado';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300';
+        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Local';
+      }
+    }
+
+    async function pushRecordsToWebhook(payload) {
+      if (!appState.webhookUrl) return;
+      try {
+        await fetch(appState.webhookUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+      } catch (err) {}
+    }
+
+    function syncAllToCloud(silent = false) {
+      if (!appState.webhookUrl) {
+        if (!silent) showToast('Primero pega y guarda tu URL de Google Apps Script', 'warning');
+        return;
+      }
+
+      const headerBtn = document.getElementById('header-sync-btn');
+      if (headerBtn) headerBtn.classList.add('opacity-60', 'pointer-events-none');
+      if (!silent) showToast('Descargando datos desde Google Sheets...', 'info');
+
+      const callbackName = 'hopeSyncCb_' + Date.now();
+      const script = document.createElement('script');
+      const separator = appState.webhookUrl.includes('?') ? '&' : '?';
+
+      const cleanup = () => {
+        delete window[callbackName];
+        if (script.parentNode) script.parentNode.removeChild(script);
+        if (headerBtn) headerBtn.classList.remove('opacity-60', 'pointer-events-none');
+      };
+
+      window[callbackName] = function(result) {
+        cleanup();
+        if (result && result.status === 'ok') {
+          appState.sales = Array.isArray(result.ingresos) ? result.ingresos.slice().reverse() : [];
+          appState.expenses = Array.isArray(result.gastos) ? result.gastos.slice().reverse() : [];
+          saveState();
+          renderAll();
+          if (!silent) {
+            showToast(`Sincronizado: ${appState.sales.length} ventas y ${appState.expenses.length} gastos`, 'success');
+          }
+        } else if (!silent) {
+          showToast('Respuesta inválida desde Google Sheets', 'error');
+        }
+      };
+
+      script.onerror = function() {
+        cleanup();
+        if (!silent) {
+          showToast('No se pudo conectar con Google Sheets. Revisa la URL.', 'error');
+        }
+      };
+
+      script.src = `${appState.webhookUrl}${separator}action=read&callback=${callbackName}&t=${Date.now()}`;
+      document.body.appendChild(script);
+    }
+
+    function openAppsScriptGuide() {
+      openModal({
+        title: 'Conectar con Google Sheets',
+        subtitle: 'Verifica que tu Apps Script esté publicado correctamente',
+        body: `
+          <p class="text-xs text-stone-600 leading-relaxed">
+            1. Abre tu hoja de Google Sheets con las pestañas <strong>Ingresos</strong> y <strong>Gastos</strong>.<br>
+            2. Ve a <strong>Extensiones &gt; Apps Script</strong>.<br>
+            3. Haz clic en <strong>Implementar &gt; Gestionar implementaciones &gt; Editar (lápiz)</strong>, selecciona <strong>Nueva versión</strong> y verifica que <em>Quién tiene acceso</em> diga <strong>Cualquier usuario</strong>.
+          </p>
+        `,
+        footer: `
+          <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-stone-900 text-white text-xs font-bold transition">Entendido</button>
+        `
+      });
+    }
+
+    function confirmClearDemoData() {
+      openModal({
+        title: '¿Limpiar movimientos locales?',
+        subtitle: 'Se mantendrá intacto todo el menú de PIZZERÍA HOPE',
+        body: `<p>Se borrarán los registros locales en este dispositivo. Si tienes datos en Google Sheets, puedes volver a traerlos pulsando <strong>Sincronizar</strong>.</p>`,
+        footer: `
+          <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition">Cancelar</button>
+          <button type="button" onclick="executeClearDemoData()" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">Sí, Limpiar Todo</button>
+        `
+      });
+    }
+
+    function executeClearDemoData() {
+      appState.sales = [];
+      appState.expenses = [];
+      saveState();
+      renderAll();
+      closeModal();
+      showToast('Historial local limpiado', 'success');
+    }
+
+    function restoreDemoData() {
+      appState.products = [...DEFAULT_PRODUCTS];
+      saveState();
+      renderAll();
+      showToast('Menú oficial PIZZERÍA HOPE restaurado', 'success');
+    }
+
+    /* ===================================================================== */
+    /* 5. NAVEGACIÓN, MODALES Y NOTIFICACIONES                               */
+    /* ===================================================================== */
+    function switchTab(tabName) {
+      appState.activeTab = tabName;
+
+      document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
+      const activeSec = document.getElementById(`view-${tabName}`);
+      if (activeSec) activeSec.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.nav === tabName;
+        btn.className = active
+          ? 'nav-btn w-full flex items-center gap-3.5 px-4 py-3.5 rounded-2xl text-sm font-bold bg-brand-600 text-white shadow-lg shadow-brand-600/25 transition-all'
+          : 'nav-btn w-full flex items-center gap-3.5 px-4 py-3.5 rounded-2xl text-sm font-semibold text-stone-400 hover:text-white hover:bg-stone-800/80 transition-all';
+      });
+
+      document.querySelectorAll('.mobile-top-btn').forEach(btn => {
+        const active = btn.dataset.nav === tabName;
+        btn.className = active
+          ? 'mobile-top-btn py-1.5 px-2 rounded-xl text-[11px] font-extrabold text-center transition bg-brand-600 text-white shadow-sm'
+          : 'mobile-top-btn py-1.5 px-2 rounded-xl text-[11px] font-bold text-center transition bg-white text-stone-600 border border-stone-200 hover:bg-stone-50';
+      });
+
+      renderCartTotalsOnly();
+
+      const titles = {
+        pos: ['Nueva Venta (POS)', 'PIZZERÍA HOPE — Cada porción, una alegría'],
+        dashboard: ['Dashboard & Indicadores', 'Analítica en tiempo real de ingresos, gastos y rentabilidad'],
+        ledger: ['Historial & Excel Dual', 'Gestiona tus pestañas de Ingresos y Gastos y descarga reportes .xlsx'],
+        portfolio: ['Menú Hope & Nube', 'Administra precios Sin Combo / Con Combo y sincroniza con Google Sheets']
+      };
+      const titleEl = document.getElementById('header-title');
+      const subEl = document.getElementById('header-subtitle');
+      if (titleEl && titles[tabName]) titleEl.textContent = titles[tabName][0];
+      if (subEl && titles[tabName]) subEl.textContent = titles[tabName][1];
+
+      if (tabName === 'pos') {
+        renderPosCatalog();
+        renderCart();
+      } else if (tabName === 'dashboard') {
+        populateMonthSelectors();
+        renderDashboard();
+      } else if (tabName === 'ledger') {
+        populateMonthSelectors();
+        renderLedgerTables();
+      } else if (tabName === 'portfolio') {
+        renderPortfolioList();
+      }
+
+      refreshIcons();
+    }
+
+    function updateHeaderTodaySales() {
+      const todayKey = getLocalTodayKey();
+      const todayTotal = appState.sales
+        .filter(s => normalizeDateKey(s.datetime) === todayKey)
+        .reduce((acc, s) => acc + Number(s.total || 0), 0);
+
+      const el = document.getElementById('header-today-sales');
+      if (el) el.textContent = formatCOP(todayTotal);
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const colors = {
+        success: 'bg-stone-900 text-white border-emerald-500/40',
+        warning: 'bg-amber-950 text-amber-100 border-amber-500/40',
+        error: 'bg-rose-950 text-rose-100 border-rose-500/40',
+        info: 'bg-stone-900 text-stone-100 border-stone-700'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs font-bold flex items-center justify-between gap-3 animate-view ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 3000);
+    }
+
+    function openModal({ title, subtitle, body = '', footer = '' }) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-subtitle').textContent = subtitle || '';
+      document.getElementById('modal-body').innerHTML = body;
+      document.getElementById('modal-footer').innerHTML = footer;
+
+      const modal = document.getElementById('custom-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('custom-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderAll() {
+      populateMonthSelectors();
+      renderPosCatalog();
+      renderCart();
+      updateHeaderTodaySales();
+      renderLedgerTables();
+      renderPortfolioList();
+      if (appState.activeTab === 'dashboard') {
+        renderDashboard();
+      }
+    }
+
+    function initApp() {
+      try {
+        loadState();
+        setDefaultDateTimeInputs();
+        updateLiveClockDisplay();
+        setInterval(updateLiveClockDisplay, 1000);
+        renderAll();
+        switchTab('pos');
+        refreshIcons();
+
+        if (appState.webhookUrl) {
+          setTimeout(() => syncAllToCloud(true), 400);
+        }
+      } catch (e) {
+        renderPosCatalog();
+        renderCart();
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>
