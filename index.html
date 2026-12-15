@@ -270,7 +270,7 @@
         </div>
 
         <!-- ========================================================= -->
-        <!-- PESTAÑA 1: NUEVA VENTA (POS RÁPIDO + DEVUELTA + RECIBO)    -->
+        <!-- PESTAÑA 1: NUEVA VENTA (POS + CUENTAS ABIERTAS + RECIBO)  -->
         <!-- ========================================================= -->
         <section id="view-pos" class="view-section animate-view space-y-5">
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -333,112 +333,164 @@
               <div id="pos-product-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
             </div>
 
-            <!-- Columna Derecha: Ticket / Carrito de Venta + Calculadora de Devuelta -->
+            <!-- Columna Derecha: Ticket / Carrito de Venta + Cuentas Abiertas en Simultáneo -->
             <div class="lg:col-span-5 bg-white rounded-3xl border border-stone-200/90 shadow-soft p-5 space-y-4 lg:sticky lg:top-24">
-              <div class="flex items-center justify-between border-b border-stone-100 pb-3.5">
-                <div class="flex items-center gap-2.5">
-                  <div class="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center font-bold">
-                    🧾
-                  </div>
-                  <div>
-                    <h3 class="font-extrabold text-stone-900 text-base leading-none">Detalle de Venta</h3>
-                    <span id="cart-items-count" class="text-xs text-stone-500 mt-1 block">0 productos seleccionados</span>
-                  </div>
-                </div>
-                <button type="button" onclick="clearCart()" class="text-xs font-semibold text-stone-400 hover:text-red-600 px-2.5 py-1.5 rounded-lg hover:bg-red-50 transition">
-                  Limpiar
+              <!-- Pestañas internas del Ticket: Orden Actual vs Cuentas Abiertas (En Simultáneo) -->
+              <div class="grid grid-cols-2 gap-1.5 p-1 bg-stone-100 rounded-2xl border border-stone-200/80">
+                <button type="button" onclick="switchPosTicketMode('current')" id="btn-ticket-mode-current" class="py-2 px-3 rounded-xl text-xs font-extrabold transition bg-white text-stone-900 shadow-sm flex items-center justify-center gap-1.5">
+                  <span>🧾 Orden Actual</span>
+                </button>
+                <button type="button" onclick="switchPosTicketMode('open')" id="btn-ticket-mode-open" class="py-2 px-3 rounded-xl text-xs font-bold transition text-stone-600 hover:text-stone-900 flex items-center justify-center gap-1.5">
+                  <span>⏳ Cuentas Abiertas</span>
+                  <span id="open-orders-badge" class="px-1.5 py-0.2 rounded-full bg-brand-600 text-white text-[10px] font-extrabold">0</span>
                 </button>
               </div>
 
-              <!-- Lista de items en el carrito -->
-              <div id="cart-items-container" class="space-y-2.5 max-h-60 overflow-y-auto pr-1"></div>
-
-              <!-- Fecha y Hora en Tiempo Real + Observaciones -->
-              <div class="space-y-3 pt-2 border-t border-stone-100">
-                <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
-                  <div class="flex items-center gap-2">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span class="text-xs font-bold text-stone-700">Hora:</span>
-                    <span id="live-clock-display" class="text-xs font-mono font-extrabold text-emerald-800">Tiempo real</span>
+              <!-- VISTA A: ORDEN ACTUAL (CARRITO ACTIVO) -->
+              <div id="pos-current-order-panel" class="space-y-4">
+                <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center font-bold shrink-0">
+                      🧾
+                    </div>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <h3 id="active-order-title" class="font-extrabold text-stone-900 text-base leading-none truncate">Nueva Orden</h3>
+                        <span id="editing-open-order-tag" class="hidden text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0">En curso</span>
+                      </div>
+                      <span id="cart-items-count" class="text-xs text-stone-500 mt-1 block">0 productos seleccionados</span>
+                    </div>
                   </div>
-                  <button type="button" onclick="toggleManualDatetime()" id="btn-toggle-manual-dt" class="text-[11px] font-bold text-brand-700 hover:underline">
-                    Editar
+                  <button type="button" onclick="clearCart()" class="text-xs font-semibold text-stone-400 hover:text-red-600 px-2.5 py-1.5 rounded-lg hover:bg-red-50 transition shrink-0">
+                    Limpiar
                   </button>
                 </div>
 
-                <div id="manual-datetime-wrapper" class="hidden">
-                  <div class="flex items-center justify-between mb-1">
-                    <label class="block text-xs font-bold text-stone-700">Fecha y Hora Manual</label>
-                    <button type="button" onclick="resetToLiveDatetime()" class="text-[11px] font-bold text-emerald-700 hover:underline">Volver a tiempo real</button>
+                <!-- Identificador rápido de Mesa / Cliente para ventas en simultáneo -->
+                <div class="bg-stone-50 p-2.5 rounded-2xl border border-stone-200/80 space-y-2">
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm">🏷️</span>
+                    <input id="order-customer-label" type="text" oninput="updateActiveOrderHeaderUI()" placeholder="Mesa o Cliente (Ej. Mesa 1, Domicilio Carlos...)" class="w-full bg-white px-3 py-1.5 rounded-xl border border-stone-200 text-xs font-bold text-stone-800 placeholder:font-normal focus:outline-none focus:border-brand-500" />
                   </div>
-                  <input id="sale-datetime" type="datetime-local" class="w-full px-3.5 py-2 bg-stone-50 border border-stone-200 rounded-xl text-sm font-medium text-stone-800 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
-                </div>
-
-                <div>
-                  <div class="flex items-center justify-between mb-1">
-                    <label class="block text-xs font-bold text-stone-700">Observaciones / Sabores Pizza</label>
-                    <span class="text-[11px] text-stone-400">Opcional</span>
-                  </div>
-                  <textarea id="sale-notes" rows="2" placeholder="Ej. Mitad Pollo Champiñón / Mitad Hawaiana, Domicilio..." class="w-full px-3.5 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 resize-none"></textarea>
-
-                  <!-- Chips rápidos de observaciones -->
-                  <div class="flex flex-wrap gap-1.5 mt-1.5">
-                    <button type="button" onclick="appendNote('Domicilio')" class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-stone-100 hover:bg-brand-50 hover:text-brand-700 text-stone-600 transition">+ Domicilio</button>
-                    <button type="button" onclick="appendNote('Mitad Pollo Champiñón / Mitad Hawaiana')" class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-800 transition">+ Mitad Pollo/Hawaiana</button>
-                    <button type="button" onclick="appendNote('Mitad Pollo Champiñón / Mitad Jamón y Queso')" class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-800 transition">+ Mitad Pollo/Jamón</button>
-                    <button type="button" onclick="appendNote('Combinada 3 Sabores')" class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-800 transition">+ 3 Sabores</button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- CALCULADORA DE PAGO Y DEVUELTA (CAMBIO AL CLIENTE) -->
-              <div class="p-3.5 rounded-2xl bg-stone-50 border border-stone-200/90 space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-xs font-extrabold text-stone-700">Método de Pago</span>
-                  <div class="inline-flex p-0.5 bg-white rounded-xl border border-stone-200">
-                    <button type="button" onclick="setPaymentMethod('Efectivo')" data-pay="Efectivo" class="pay-method-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-stone-900 text-white transition">💵 Efectivo</button>
-                    <button type="button" onclick="setPaymentMethod('Nequi')" data-pay="Nequi" class="pay-method-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-stone-600 hover:text-stone-900 transition">📱 Nequi</button>
-                    <button type="button" onclick="setPaymentMethod('Transferencia')" data-pay="Transferencia" class="pay-method-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-stone-600 hover:text-stone-900 transition">💳 Transf.</button>
+                  <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                    <button type="button" onclick="setOrderLabel('Mesa 1')" class="px-2 py-0.5 rounded-lg bg-white border border-stone-200 hover:border-brand-400 text-[10px] font-bold text-stone-600 whitespace-nowrap">Mesa 1</button>
+                    <button type="button" onclick="setOrderLabel('Mesa 2')" class="px-2 py-0.5 rounded-lg bg-white border border-stone-200 hover:border-brand-400 text-[10px] font-bold text-stone-600 whitespace-nowrap">Mesa 2</button>
+                    <button type="button" onclick="setOrderLabel('Mesa 3')" class="px-2 py-0.5 rounded-lg bg-white border border-stone-200 hover:border-brand-400 text-[10px] font-bold text-stone-600 whitespace-nowrap">Mesa 3</button>
+                    <button type="button" onclick="setOrderLabel('Para Llevar')" class="px-2 py-0.5 rounded-lg bg-white border border-stone-200 hover:border-brand-400 text-[10px] font-bold text-stone-600 whitespace-nowrap">Para Llevar</button>
+                    <button type="button" onclick="setOrderLabel('Domicilio')" class="px-2 py-0.5 rounded-lg bg-white border border-stone-200 hover:border-brand-400 text-[10px] font-bold text-stone-600 whitespace-nowrap">Domicilio</button>
                   </div>
                 </div>
 
-                <!-- Controles de Billete Recibido (visible en Efectivo) -->
-                <div id="cash-calculator-box" class="space-y-2.5">
+                <!-- Lista de items en el carrito -->
+                <div id="cart-items-container" class="space-y-2.5 max-h-60 overflow-y-auto pr-1"></div>
+
+                <!-- Fecha y Hora en Tiempo Real + Observaciones -->
+                <div class="space-y-3 pt-2 border-t border-stone-100">
+                  <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
+                    <div class="flex items-center gap-2">
+                      <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                      <span class="text-xs font-bold text-stone-700">Hora:</span>
+                      <span id="live-clock-display" class="text-xs font-mono font-extrabold text-emerald-800">Tiempo real</span>
+                    </div>
+                    <button type="button" onclick="toggleManualDatetime()" id="btn-toggle-manual-dt" class="text-[11px] font-bold text-brand-700 hover:underline">
+                      Editar
+                    </button>
+                  </div>
+
+                  <div id="manual-datetime-wrapper" class="hidden">
+                    <div class="flex items-center justify-between mb-1">
+                      <label class="block text-xs font-bold text-stone-700">Fecha y Hora Manual</label>
+                      <button type="button" onclick="resetToLiveDatetime()" class="text-[11px] font-bold text-emerald-700 hover:underline">Volver a tiempo real</button>
+                    </div>
+                    <input id="sale-datetime" type="datetime-local" class="w-full px-3.5 py-2 bg-stone-50 border border-stone-200 rounded-xl text-sm font-medium text-stone-800 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+                  </div>
+
+                  <div>
+                    <div class="flex items-center justify-between mb-1">
+                      <label class="block text-xs font-bold text-stone-700">Observaciones / Sabores Pizza</label>
+                      <span class="text-[11px] text-stone-400">Opcional</span>
+                    </div>
+                    <textarea id="sale-notes" rows="2" placeholder="Ej. Mitad Pollo Champiñón / Mitad Hawaiana, Domicilio..." class="w-full px-3.5 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 resize-none"></textarea>
+
+                    <!-- Chips rápidos de observaciones -->
+                    <div class="flex flex-wrap gap-1.5 mt-1.5">
+                      <button type="button" onclick="appendNote('Domicilio')" class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-stone-100 hover:bg-brand-50 hover:text-brand-700 text-stone-600 transition">+ Domicilio</button>
+                      <button type="button" onclick="appendNote('Mitad Pollo Champiñón / Mitad Hawaiana')" class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-800 transition">+ Mitad Pollo/Hawaiana</button>
+                      <button type="button" onclick="appendNote('Mitad Pollo Champiñón / Mitad Jamón y Queso')" class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-800 transition">+ Mitad Pollo/Jamón</button>
+                      <button type="button" onclick="appendNote('Combinada 3 Sabores')" class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-800 transition">+ 3 Sabores</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- CALCULADORA DE PAGO Y DEVUELTA (CAMBIO AL CLIENTE) -->
+                <div class="p-3.5 rounded-2xl bg-stone-50 border border-stone-200/90 space-y-3">
                   <div class="flex items-center justify-between gap-2">
-                    <label for="cash-received-input" class="text-xs font-bold text-stone-600 whitespace-nowrap">Billete recibido:</label>
-                    <div class="relative w-36">
-                      <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-stone-400">$</span>
-                      <input id="cash-received-input" type="number" min="0" step="100" oninput="calculateChange()" placeholder="0" class="w-full pl-6 pr-2.5 py-1.5 bg-white border border-stone-300 rounded-xl text-right font-mono font-extrabold text-sm text-stone-900 focus:outline-none focus:border-brand-500" />
+                    <span class="text-xs font-extrabold text-stone-700">Método de Pago</span>
+                    <div class="inline-flex p-0.5 bg-white rounded-xl border border-stone-200">
+                      <button type="button" onclick="setPaymentMethod('Efectivo')" data-pay="Efectivo" class="pay-method-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-stone-900 text-white transition">💵 Efectivo</button>
+                      <button type="button" onclick="setPaymentMethod('Nequi')" data-pay="Nequi" class="pay-method-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-stone-600 hover:text-stone-900 transition">📱 Nequi</button>
+                      <button type="button" onclick="setPaymentMethod('Transferencia')" data-pay="Transferencia" class="pay-method-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-stone-600 hover:text-stone-900 transition">💳 Transf.</button>
                     </div>
                   </div>
 
-                  <!-- Botones rápidos de billetes colombianos -->
-                  <div class="grid grid-cols-5 gap-1">
-                    <button type="button" onclick="setQuickBill('exact')" class="py-1.5 px-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-extrabold text-[10px] transition">Exacto</button>
-                    <button type="button" onclick="setQuickBill(10000)" class="py-1.5 px-1 rounded-lg bg-white border border-stone-200 hover:border-brand-400 text-stone-800 font-mono font-bold text-[10px] transition">$10k</button>
-                    <button type="button" onclick="setQuickBill(20000)" class="py-1.5 px-1 rounded-lg bg-white border border-stone-200 hover:border-brand-400 text-stone-800 font-mono font-bold text-[10px] transition">$20k</button>
-                    <button type="button" onclick="setQuickBill(50000)" class="py-1.5 px-1 rounded-lg bg-white border border-stone-200 hover:border-brand-400 text-stone-800 font-mono font-bold text-[10px] transition">$50k</button>
-                    <button type="button" onclick="setQuickBill(100000)" class="py-1.5 px-1 rounded-lg bg-white border border-stone-200 hover:border-brand-400 text-stone-800 font-mono font-bold text-[10px] transition">$100k</button>
+                  <!-- Controles de Billete Recibido (visible en Efectivo) -->
+                  <div id="cash-calculator-box" class="space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <label for="cash-received-input" class="text-xs font-bold text-stone-600 whitespace-nowrap">Billete recibido:</label>
+                      <div class="relative w-36">
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-stone-400">$</span>
+                        <input id="cash-received-input" type="number" min="0" step="100" oninput="calculateChange()" placeholder="0" class="w-full pl-6 pr-2.5 py-1.5 bg-white border border-stone-300 rounded-xl text-right font-mono font-extrabold text-sm text-stone-900 focus:outline-none focus:border-brand-500" />
+                      </div>
+                    </div>
+
+                    <!-- Botones rápidos de billetes colombianos -->
+                    <div class="grid grid-cols-5 gap-1">
+                      <button type="button" onclick="setQuickBill('exact')" class="py-1.5 px-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-extrabold text-[10px] transition">Exacto</button>
+                      <button type="button" onclick="setQuickBill(10000)" class="py-1.5 px-1 rounded-lg bg-white border border-stone-200 hover:border-brand-400 text-stone-800 font-mono font-bold text-[10px] transition">$10k</button>
+                      <button type="button" onclick="setQuickBill(20000)" class="py-1.5 px-1 rounded-lg bg-white border border-stone-200 hover:border-brand-400 text-stone-800 font-mono font-bold text-[10px] transition">$20k</button>
+                      <button type="button" onclick="setQuickBill(50000)" class="py-1.5 px-1 rounded-lg bg-white border border-stone-200 hover:border-brand-400 text-stone-800 font-mono font-bold text-[10px] transition">$50k</button>
+                      <button type="button" onclick="setQuickBill(100000)" class="py-1.5 px-1 rounded-lg bg-white border border-stone-200 hover:border-brand-400 text-stone-800 font-mono font-bold text-[10px] transition">$100k</button>
+                    </div>
+
+                    <!-- Resultado visual de Devuelta / Cambio -->
+                    <div id="change-display-box" class="flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-stone-200">
+                      <span id="change-label" class="text-xs font-bold text-stone-500">Devuelta al cliente:</span>
+                      <span id="change-amount" class="text-base font-extrabold font-mono text-stone-900">$0</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Total y Botones de Acción (Guardar en Simultáneo vs Cobrar Ahora) -->
+                <div class="pt-2 border-t border-stone-200/80 space-y-2.5 pb-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-sm font-bold text-stone-500">Total a Pagar</span>
+                    <span id="cart-total-amount" class="text-2xl font-extrabold font-mono text-stone-900">$0</span>
                   </div>
 
-                  <!-- Resultado visual de Devuelta / Cambio -->
-                  <div id="change-display-box" class="flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-stone-200">
-                    <span id="change-label" class="text-xs font-bold text-stone-500">Devuelta al cliente:</span>
-                    <span id="change-amount" class="text-base font-extrabold font-mono text-stone-900">$0</span>
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                    <button type="button" onclick="saveAsOpenOrder()" class="sm:col-span-5 py-3 px-3 rounded-2xl bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-white font-extrabold text-xs shadow-sm flex items-center justify-center gap-1.5 transition">
+                      <span>⏳ Guardar Cuenta</span>
+                    </button>
+                    <button type="button" onclick="registerSale()" class="sm:col-span-7 py-3 px-4 rounded-2xl bg-gradient-to-r from-brand-600 to-brand-500 hover:from-brand-700 hover:to-brand-600 active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm shadow-float flex items-center justify-center gap-1.5 transition">
+                      <span>✅ Cobrar y Recibo</span>
+                    </button>
                   </div>
                 </div>
               </div>
 
-              <!-- Total y Botón Principal -->
-              <div class="pt-2 border-t border-stone-200/80 space-y-3 pb-2">
-                <div class="flex items-center justify-between">
-                  <span class="text-sm font-bold text-stone-500">Total a Pagar</span>
-                  <span id="cart-total-amount" class="text-2xl font-extrabold font-mono text-stone-900">$0</span>
+              <!-- VISTA B: CUENTAS ABIERTAS / VENTAS EN SIMULTÁNEO -->
+              <div id="pos-open-orders-panel" class="hidden space-y-4">
+                <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+                  <div>
+                    <h3 class="font-extrabold text-stone-900 text-base leading-none">Cuentas Abiertas</h3>
+                    <span class="text-xs text-stone-500 mt-1 block">Pedidos en curso pendientes por pagar</span>
+                  </div>
+                  <button type="button" onclick="startFreshOrder()" class="px-3 py-1.5 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-extrabold transition">
+                    + Nueva Orden
+                  </button>
                 </div>
 
-                <button type="button" onclick="registerSale()" class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-brand-600 to-brand-500 hover:from-brand-700 hover:to-brand-600 active:scale-[0.99] text-white font-extrabold text-sm sm:text-base shadow-float flex items-center justify-center gap-2 transition">
-                  <span>✅ Registrar Venta y Ver Recibo</span>
-                </button>
+                <div id="open-orders-list" class="space-y-3 max-h-[28rem] overflow-y-auto pr-1"></div>
               </div>
             </div>
 
@@ -446,7 +498,7 @@
         </section>
 
         <!-- ========================================================= -->
-        <!-- PESTAÑA NUEVA: INVENTARIO E INSUMOS CON RECETAS Y ALERTAS -->
+        <!-- PESTAÑA 2: INVENTARIO E INSUMOS CON RECETAS Y ALERTAS     -->
         <!-- ========================================================= -->
         <section id="view-inventory" class="view-section hidden animate-view space-y-6">
           <!-- KPIs de Inventario -->
@@ -542,7 +594,7 @@
         </section>
 
         <!-- ========================================================= -->
-        <!-- PESTAÑA 2: DASHBOARD & INDICADORES (BI)                   -->
+        <!-- PESTAÑA 3: DASHBOARD & INDICADORES (BI)                   -->
         <!-- ========================================================= -->
         <section id="view-dashboard" class="view-section hidden animate-view space-y-6">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-stone-200/80 shadow-card">
@@ -651,7 +703,7 @@
         </section>
 
         <!-- ========================================================= -->
-        <!-- PESTAÑA 3: HISTORIAL, GASTOS & EXCEL (INGRESOS / GASTOS)  -->
+        <!-- PESTAÑA 4: HISTORIAL, GASTOS & EXCEL (INGRESOS / GASTOS)  -->
         <!-- ========================================================= -->
         <section id="view-ledger" class="view-section hidden animate-view space-y-5">
           <div class="bg-white p-5 rounded-3xl border border-stone-200/80 shadow-card flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -794,7 +846,7 @@
         </section>
 
         <!-- ========================================================= -->
-        <!-- PESTAÑA 4: PORTAFOLIO & SINCRONIZACIÓN NUBE (GOOGLE SHEETS)-->
+        <!-- PESTAÑA 5: PORTAFOLIO & SINCRONIZACIÓN NUBE (GOOGLE SHEETS)-->
         <!-- ========================================================= -->
         <section id="view-portfolio" class="view-section hidden animate-view space-y-6">
           <div class="bg-gradient-to-br from-stone-900 via-stone-900 to-stone-800 text-white p-6 rounded-3xl shadow-soft border border-stone-700/80 space-y-4">
@@ -842,7 +894,7 @@
 
                 <div>
                   <label class="block text-xs font-bold text-stone-700 mb-1">Categoría del Menú</label>
-                  <select id="prod-category" class="w-full px-3 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-sm font-medium focus:outline-none focus:border-brand-500">
+                  <select id="prod-category" class="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-sm font-medium focus:outline-none focus:border-brand-500">
                     <option value="Porciones de Pizza">🍕 Porciones de Pizza</option>
                     <option value="Pizzas Completas">🍕 Pizzas Completas</option>
                     <option value="Panini 22 cm">🥖 Panini 22 cm</option>
@@ -925,7 +977,7 @@
   </div>
 
   <!-- ========================================================= -->
-  <!-- LÓGICA DE APLICACIÓN, INVENTARIO, RECIBO Y EXCEL          -->
+  <!-- LÓGICA DE APLICACIÓN, CUENTAS SIMULTÁNEAS, INVENTARIO Y EXCEL -->
   <!-- ========================================================= -->
   <script>
     const DEFAULT_CLOUD_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbyh5xQur5mTUOzX1yPHvwQ-Nh3_Y1KLDuzqiwYDv76dQkANZ8LSXmxVDP5It8VCe0XLiA/exec';
@@ -1162,6 +1214,8 @@
 
     let appState = {
       activeTab: 'pos',
+      posTicketMode: 'current',
+      activeOpenOrderId: null,
       posCategory: 'Todas',
       posComboMode: false,
       paymentMethod: 'Efectivo',
@@ -1171,6 +1225,7 @@
       inventory: JSON.parse(JSON.stringify(DEFAULT_INVENTORY)),
       sales: [],
       expenses: [],
+      openOrders: [],
       cart: [],
       webhookUrl: DEFAULT_CLOUD_WEBHOOK_URL,
       lastCheckedDateKey: getLocalTodayKey()
@@ -1212,12 +1267,14 @@
             : JSON.parse(JSON.stringify(DEFAULT_INVENTORY));
           appState.sales = Array.isArray(parsed.sales) ? parsed.sales : [];
           appState.expenses = Array.isArray(parsed.expenses) ? parsed.expenses : [];
+          appState.openOrders = Array.isArray(parsed.openOrders) ? parsed.openOrders : [];
           appState.webhookUrl = parsed.webhookUrl || DEFAULT_CLOUD_WEBHOOK_URL;
         } catch (err) {
           appState.products = [...DEFAULT_PRODUCTS];
           appState.inventory = JSON.parse(JSON.stringify(DEFAULT_INVENTORY));
           appState.sales = [];
           appState.expenses = [];
+          appState.openOrders = [];
           appState.webhookUrl = DEFAULT_CLOUD_WEBHOOK_URL;
         }
       } else {
@@ -1225,6 +1282,7 @@
         appState.inventory = JSON.parse(JSON.stringify(DEFAULT_INVENTORY));
         appState.sales = [];
         appState.expenses = [];
+        appState.openOrders = [];
         appState.webhookUrl = DEFAULT_CLOUD_WEBHOOK_URL;
         saveState();
       }
@@ -1239,6 +1297,7 @@
         inventory: appState.inventory,
         sales: appState.sales,
         expenses: appState.expenses,
+        openOrders: appState.openOrders,
         webhookUrl: appState.webhookUrl
       }));
     }
@@ -1458,12 +1517,240 @@
 
     function clearCart() {
       appState.cart = [];
+      appState.activeOpenOrderId = null;
       const notesEl = document.getElementById('sale-notes');
       if (notesEl) notesEl.value = '';
+      const labelEl = document.getElementById('order-customer-label');
+      if (labelEl) labelEl.value = '';
       const cashInput = document.getElementById('cash-received-input');
       if (cashInput) cashInput.value = '';
+      updateActiveOrderHeaderUI();
       renderPosCatalog();
       renderCart();
+    }
+
+    /* ===================================================================== */
+    /* GESTIÓN DE CUENTAS ABIERTAS / VENTAS EN SIMULTÁNEO                    */
+    /* ===================================================================== */
+    function switchPosTicketMode(mode) {
+      appState.posTicketMode = mode;
+      const btnCurr = document.getElementById('btn-ticket-mode-current');
+      const btnOpen = document.getElementById('btn-ticket-mode-open');
+      const panelCurr = document.getElementById('pos-current-order-panel');
+      const panelOpen = document.getElementById('pos-open-orders-panel');
+
+      if (mode === 'current') {
+        btnCurr.className = 'py-2 px-3 rounded-xl text-xs font-extrabold transition bg-white text-stone-900 shadow-sm flex items-center justify-center gap-1.5';
+        btnOpen.className = 'py-2 px-3 rounded-xl text-xs font-bold transition text-stone-600 hover:text-stone-900 flex items-center justify-center gap-1.5';
+        panelCurr.classList.remove('hidden');
+        panelOpen.classList.add('hidden');
+      } else {
+        btnOpen.className = 'py-2 px-3 rounded-xl text-xs font-extrabold transition bg-white text-stone-900 shadow-sm flex items-center justify-center gap-1.5';
+        btnCurr.className = 'py-2 px-3 rounded-xl text-xs font-bold transition text-stone-600 hover:text-stone-900 flex items-center justify-center gap-1.5';
+        panelOpen.classList.remove('hidden');
+        panelCurr.classList.add('hidden');
+        renderOpenOrdersList();
+      }
+    }
+
+    function setOrderLabel(text) {
+      const input = document.getElementById('order-customer-label');
+      if (input) {
+        input.value = text;
+        updateActiveOrderHeaderUI();
+      }
+    }
+
+    function updateActiveOrderHeaderUI() {
+      const titleEl = document.getElementById('active-order-title');
+      const tagEl = document.getElementById('editing-open-order-tag');
+      const labelVal = (document.getElementById('order-customer-label')?.value || '').trim();
+
+      if (titleEl) {
+        titleEl.textContent = labelVal || (appState.activeOpenOrderId ? 'Cuenta Abierta' : 'Nueva Orden');
+      }
+      if (tagEl) {
+        if (appState.activeOpenOrderId) {
+          tagEl.classList.remove('hidden');
+        } else {
+          tagEl.classList.add('hidden');
+        }
+      }
+    }
+
+    function updateOpenOrdersBadge() {
+      const badge = document.getElementById('open-orders-badge');
+      if (badge) {
+        badge.textContent = appState.openOrders.length;
+      }
+    }
+
+    function startFreshOrder() {
+      clearCart();
+      switchPosTicketMode('current');
+      showToast('Listo para registrar una nueva orden', 'info');
+    }
+
+    function saveAsOpenOrder() {
+      if (appState.cart.length === 0) {
+        showToast('Agrega al menos un producto para guardar la cuenta', 'warning');
+        return;
+      }
+
+      const rawLabel = (document.getElementById('order-customer-label')?.value || '').trim();
+      const orderLabel = rawLabel || `Cuenta #${appState.openOrders.length + 1}`;
+      const notes = (document.getElementById('sale-notes')?.value || '').trim();
+      const total = appState.cart.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
+      const nowStr = getCurrentLocalDateTimeStr();
+
+      if (appState.activeOpenOrderId) {
+        const idx = appState.openOrders.findIndex(o => o.id === appState.activeOpenOrderId);
+        if (idx !== -1) {
+          appState.openOrders[idx] = {
+            ...appState.openOrders[idx],
+            label: orderLabel,
+            items: JSON.parse(JSON.stringify(appState.cart)),
+            notes,
+            total,
+            updatedAt: nowStr
+          };
+          showToast(`Cuenta "${orderLabel}" actualizada`, 'success');
+        }
+      } else {
+        appState.openOrders.unshift({
+          id: 'open_' + Date.now(),
+          label: orderLabel,
+          items: JSON.parse(JSON.stringify(appState.cart)),
+          notes,
+          total,
+          createdAt: nowStr,
+          updatedAt: nowStr
+        });
+        showToast(`"${orderLabel}" guardada en Cuentas Abiertas`, 'success');
+      }
+
+      saveState();
+      clearCart();
+      updateOpenOrdersBadge();
+      renderOpenOrdersList();
+    }
+
+    function resumeOpenOrder(orderId, goToPay = false) {
+      const order = appState.openOrders.find(o => o.id === orderId);
+      if (!order) return;
+
+      appState.activeOpenOrderId = order.id;
+      appState.cart = JSON.parse(JSON.stringify(order.items));
+
+      const labelEl = document.getElementById('order-customer-label');
+      if (labelEl) labelEl.value = order.label || '';
+
+      const notesEl = document.getElementById('sale-notes');
+      if (notesEl) notesEl.value = order.notes || '';
+
+      const cashInput = document.getElementById('cash-received-input');
+      if (cashInput) cashInput.value = '';
+
+      updateActiveOrderHeaderUI();
+      renderPosCatalog();
+      renderCart();
+      switchPosTicketMode('current');
+
+      if (goToPay) {
+        setTimeout(() => {
+          const payBox = document.getElementById('cash-calculator-box');
+          if (payBox) payBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 100);
+        showToast(`Cuenta "${order.label}" lista para cobrar`, 'info');
+      } else {
+        showToast(`Editando "${order.label}". Agrega productos o cobra`, 'info');
+      }
+    }
+
+    function cancelOpenOrder(orderId) {
+      const order = appState.openOrders.find(o => o.id === orderId);
+      if (!order) return;
+
+      openModal({
+        title: `¿Eliminar cuenta "${order.label}"?`,
+        subtitle: 'Esta orden aún no ha sido cobrada',
+        icon: '🗑️',
+        body: `<p>¿Seguro que deseas descartar esta cuenta abierta por <strong>${formatCOP(order.total)}</strong> sin registrarla como venta?</p>`,
+        footer: `
+          <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-stone-100 text-stone-700 text-xs font-bold">Cancelar</button>
+          <button type="button" onclick="executeCancelOpenOrder('${orderId}')" class="px-4 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-extrabold">Sí, Descartar</button>
+        `
+      });
+    }
+
+    function executeCancelOpenOrder(orderId) {
+      appState.openOrders = appState.openOrders.filter(o => o.id !== orderId);
+      if (appState.activeOpenOrderId === orderId) {
+        clearCart();
+      }
+      saveState();
+      updateOpenOrdersBadge();
+      renderOpenOrdersList();
+      closeModal();
+      showToast('Cuenta abierta descartada', 'info');
+    }
+
+    function renderOpenOrdersList() {
+      const container = document.getElementById('open-orders-list');
+      updateOpenOrdersBadge();
+      if (!container) return;
+
+      if (appState.openOrders.length === 0) {
+        container.innerHTML = `
+          <div class="py-10 text-center text-stone-400">
+            <div class="w-12 h-12 rounded-2xl bg-stone-100 mx-auto flex items-center justify-center mb-2.5 text-xl">
+              ⏳
+            </div>
+            <p class="text-sm font-bold text-stone-600">No hay cuentas abiertas</p>
+            <p class="text-xs mt-1 max-w-xs mx-auto">Arma un pedido en "Orden Actual" y pulsa <strong>Guardar Cuenta</strong> para atender varias mesas o pedidos a la vez.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = appState.openOrders.map(order => {
+        const totalUnits = order.items.reduce((acc, i) => acc + i.quantity, 0);
+        const timeStr = (order.createdAt || '').split('T')[1] || '';
+        const itemsSummary = order.items.map(i => `${i.quantity}x ${i.name}`).join(', ');
+
+        return `
+          <div class="p-3.5 rounded-2xl border border-amber-200 bg-amber-50/40 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-lg bg-amber-500 text-white text-[11px] font-extrabold truncate max-w-[160px]">
+                    ${order.label}
+                  </span>
+                  <span class="text-[11px] font-mono text-stone-400">${timeStr}</span>
+                </div>
+                <p class="text-xs text-stone-700 font-semibold mt-1.5 line-clamp-2">${itemsSummary}</p>
+                ${order.notes ? `<p class="text-[11px] text-stone-500 mt-0.5 italic">Nota: ${order.notes}</p>` : ''}
+              </div>
+              <div class="text-right shrink-0">
+                <span class="text-sm font-extrabold font-mono text-stone-900 block">${formatCOP(order.total)}</span>
+                <span class="text-[10px] font-bold text-stone-500">${totalUnits} und.</span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 pt-2 border-t border-amber-200/60">
+              <button type="button" onclick="resumeOpenOrder('${order.id}', false)" class="flex-1 py-2 px-2.5 rounded-xl bg-white border border-stone-200 hover:border-brand-400 text-stone-800 text-[11px] font-extrabold transition">
+                ➕ Agregar / Editar
+              </button>
+              <button type="button" onclick="resumeOpenOrder('${order.id}', true)" class="flex-1 py-2 px-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-extrabold transition">
+                💵 Ir a Pagar
+              </button>
+              <button type="button" onclick="cancelOpenOrder('${order.id}')" class="p-2 rounded-xl bg-white border border-stone-200 hover:border-rose-400 text-stone-400 hover:text-rose-600 text-xs font-bold transition" title="Descartar cuenta">
+                ✕
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
     function appendNote(text) {
@@ -1651,11 +1938,13 @@
         ? manualVal
         : getCurrentLocalDateTimeStr();
 
+      const rawLabel = (document.getElementById('order-customer-label')?.value || '').trim();
       const rawNotes = document.getElementById('sale-notes').value.trim();
       const payLabel = payMethod === 'Efectivo'
         ? `Efectivo (Recibe ${formatCOP(receivedAmount)} | Devuelta ${formatCOP(changeAmount)})`
         : `Pago ${payMethod}`;
-      const combinedNotes = rawNotes ? `${payLabel} | ${rawNotes}` : payLabel;
+      const noteParts = [rawLabel, payLabel, rawNotes].filter(Boolean);
+      const combinedNotes = noteParts.join(' | ');
 
       const cartSnapshot = JSON.parse(JSON.stringify(appState.cart));
       const newRecords = [];
@@ -1679,8 +1968,16 @@
       // Descontar automáticamente insumos del inventario
       deductInventoryForItems(cartSnapshot);
 
+      // Si provenía de una Cuenta Abierta en simultáneo, cerrarla y quitarla de pendientes
+      if (appState.activeOpenOrderId) {
+        appState.openOrders = appState.openOrders.filter(o => o.id !== appState.activeOpenOrderId);
+        appState.activeOpenOrderId = null;
+      }
+
       saveState();
       clearCart();
+      updateOpenOrdersBadge();
+      renderOpenOrdersList();
       resetToLiveDatetime();
       setDefaultDateTimeInputs();
       updateHeaderTodaySales();
@@ -1698,6 +1995,7 @@
       showDigitalReceiptModal({
         receiptNumber: String(Date.now()).slice(-6),
         datetime: datetime.replace('T', ' '),
+        customerLabel: rawLabel,
         items: cartSnapshot,
         total: grandTotal,
         paymentMethod: payMethod,
@@ -1723,6 +2021,7 @@
         `🍕 *PIZZERÍA HOPE*`,
         `_Cada porción, una alegría_`,
         `Recibo #${receipt.receiptNumber}`,
+        receipt.customerLabel ? `Cliente / Mesa: ${receipt.customerLabel}` : '',
         `Fecha: ${receipt.datetime}`,
         `-------------------------`,
         ...receipt.items.map(it => `• ${it.quantity}x ${it.name}: ${formatCOP(it.quantity * it.unitPrice)}`),
@@ -1747,6 +2046,7 @@
               <h4 class="font-extrabold text-stone-900 text-base tracking-tight">PIZZERÍA HOPE</h4>
               <p class="text-[11px] italic text-brand-600 font-semibold">Cada porción, una alegría</p>
               <p class="text-[11px] font-mono text-stone-400 mt-1">Ticket #${receipt.receiptNumber} • ${receipt.datetime}</p>
+              ${receipt.customerLabel ? `<span class="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700 text-[11px] font-bold">${receipt.customerLabel}</span>` : ''}
             </div>
 
             <div class="space-y-1">
@@ -3026,6 +3326,7 @@
       if (tabName === 'pos') {
         renderPosCatalog();
         renderCart();
+        renderOpenOrdersList();
       } else if (tabName === 'inventory') {
         renderInventoryView();
       } else if (tabName === 'dashboard') {
@@ -3095,6 +3396,8 @@
       populateMonthSelectors();
       renderPosCatalog();
       renderCart();
+      updateOpenOrdersBadge();
+      renderOpenOrdersList();
       updateHeaderTodaySales();
       updateInventoryAlertsUI();
       renderInventoryView();
