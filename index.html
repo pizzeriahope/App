@@ -1176,6 +1176,48 @@
       ta.select();
       try {
         document.execCommand('copy');
+        showToast('Ticket copiado al portapapeles', 'success');
+      } catch (e) {
+        showToast('No se pudo copiar el ticket', 'error');
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+
+    function updateHeaderTodaySales() {
+      const today = todayISO();
+      const totalToday = appState.sales
+        .filter(s => String(s.datetime || '').startsWith(today))
+        .reduce((sum, s) => sum + Number(s.total || 0), 0);
+      const el = document.getElementById('header-today-sales');
+      if (el) el.textContent = formatCOP(totalToday);
+    }
+
+    function switchLedgerSubtab(subtab) {
+      appState.activeLedgerSubtab = subtab;
+      const isIng = subtab === 'ingresos';
+      document.getElementById('ledger-sales-wrap').classList.toggle('hidden', !isIng);
+      document.getElementById('ledger-expenses-wrap').classList.toggle('hidden', isIng);
+
+      const btnIng = document.getElementById('subtab-ingresos');
+      const btnGas = document.getElementById('subtab-gastos');
+      if (isIng) {
+        btnIng.className = 'px-4 py-2 rounded-lg text-xs font-bold transition bg-white shadow-sm text-stone-900';
+        btnGas.className = 'px-4 py-2 rounded-lg text-xs font-bold transition text-stone-600 hover:text-stone-900';
+      } else {
+        btnGas.className = 'px-4 py-2 rounded-lg text-xs font-bold transition bg-white shadow-sm text-stone-900';
+        btnIng.className = 'px-4 py-2 rounded-lg text-xs font-bold transition text-stone-600 hover:text-stone-900';
+      }
+    }
+
+    function toggleExpenseForm() {
+      const form = document.getElementById('expense-form');
+      if (!form) return;
+      form.classList.toggle('hidden');
+      const dateInput = document.getElementById('exp-date');
+      if (dateInput && !dateInput.value) dateInput.value = todayISO();
+    }
+
     async function toggleInvForm() {
       const form = document.getElementById('inv-form');
       if (!form.classList.contains('hidden')) {
