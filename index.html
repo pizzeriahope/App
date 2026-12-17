@@ -607,7 +607,8 @@
         ]);
 
         if (resProd.error || resInv.error || resVentas.error || resGastos.error) {
-          throw new Error('Error en respuesta de Supabase');
+          const errDetail = resProd.error?.message || resInv.error?.message || resVentas.error?.message || resGastos.error?.message || resCuentas.error?.message || 'Error en respuesta de Supabase';
+          throw new Error(errDetail);
         }
 
         if (Array.isArray(resProd.data) && resProd.data.length > 0) {
@@ -669,7 +670,10 @@
         }
       } catch (e) {
         updateCloudBadge(false);
-        if (!silent) showToast('Error al sincronizar con Supabase', 'error');
+        const detail = e?.message || 'Error desconocido al conectar con Supabase';
+        const status = document.getElementById('supabase-conn-status');
+        if (status) status.textContent = 'Error: ' + detail;
+        if (!silent) showToast('Supabase error: ' + detail, 'error');
       } finally {
         if (btn) btn.classList.remove('opacity-60', 'pointer-events-none');
       }
