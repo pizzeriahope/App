@@ -262,10 +262,37 @@
                   <th class="px-4 py-3 text-center">Stock Actual</th>
                   <th class="px-4 py-3 text-center">Mínimo</th>
                   <th class="px-4 py-3 text-center">Estado</th>
-                  <th class="px-4 py-3 text-right">Ajuste Rápido</th>
+                  <th class="px-4 py-3 text-right">Ajuste Rápido / Editar</th>
                 </tr>
               </thead>
               <tbody id="inventory-body" class="divide-y divide-stone-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tabla de Recetas (Descuento Automático) -->
+        <div class="bg-white rounded-3xl border border-stone-200 shadow-soft p-5 space-y-4">
+          <div>
+            <h4 class="text-sm font-black text-stone-900">🧩 Recetas (Descuento Automático de Inventario)</h4>
+            <p class="text-[11px] text-stone-500">Define qué ingredientes y cuánta cantidad lleva cada pizza o panini. Al cobrar una venta, se descontarán automáticamente del stock.</p>
+          </div>
+          <form id="recipe-form" onsubmit="saveRecipeItem(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <select id="rec-product" required class="px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs font-bold text-stone-800"></select>
+            <select id="rec-ingredient" required class="px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs font-bold text-stone-800"></select>
+            <input id="rec-qty" type="number" step="0.01" min="0.01" required placeholder="Cantidad a descontar" class="px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs" />
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold transition">Agregar Ingrediente</button>
+          </form>
+          <div class="overflow-x-auto border border-stone-100 rounded-2xl">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-stone-50 border-b border-stone-200 text-[10px] uppercase tracking-wider text-stone-500 font-bold">
+                <tr>
+                  <th class="px-4 py-2.5">Producto</th>
+                  <th class="px-4 py-2.5">Ingrediente</th>
+                  <th class="px-4 py-2.5 text-center">Descuento por Venta</th>
+                  <th class="px-4 py-2.5 text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="recipes-body" class="divide-y divide-stone-100"></tbody>
             </table>
           </div>
         </div>
@@ -448,7 +475,7 @@
                 <option value="Pizzas Completas"></option>
                 <option value="Panini 22 cm"></option>
                 <option value="Panini Jr"></option>
-                <option value="Adiciones Panini"></option>
+                <option value="Toppings"></option>
                 <option value="Bebidas"></option>
               </datalist>
             </div>
@@ -578,6 +605,7 @@
     let appState = {
       products: [...DEFAULT_PRODUCTS],
       inventory: [],
+      recipes: [],
       sales: [],
       expenses: [],
       openOrders: [],
@@ -615,6 +643,7 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           products: appState.products,
           inventory: appState.inventory,
+          recipes: appState.recipes,
           sales: appState.sales,
           expenses: appState.expenses,
           openOrders: appState.openOrders
@@ -629,6 +658,7 @@
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed.products) && parsed.products.length) appState.products = parsed.products;
         if (Array.isArray(parsed.inventory)) appState.inventory = parsed.inventory;
+        if (Array.isArray(parsed.recipes)) appState.recipes = parsed.recipes;
         if (Array.isArray(parsed.sales)) appState.sales = parsed.sales;
         if (Array.isArray(parsed.expenses)) appState.expenses = parsed.expenses;
         if (Array.isArray(parsed.openOrders)) appState.openOrders = parsed.openOrders;
@@ -803,7 +833,24 @@
     /* PUNTO DE VENTA (POS)                                      */
     /* ========================================================= */
     function renderPosCategories() {
-      const cats = ['Todas', ...new Set(appState.products.map(p => p.category))];
+      const preferredOrder = [
+        'Porciones de Pizza',
+        'Pizzas Completas',
+        'Panini 22 cm',
+        'Panini Jr',
+        'Toppings',
+        'Bebidas'
+      ];
+      const existingCats = [...new Set(appState.products.map(p => p.category))];
+      existingCats.sort((a, b) => {
+        const ia = preferredOrder.indexOf(a);
+        const ib = preferredOrder.indexOf(b);
+        if (ia === -1 && ib === -1) return a.localeCompare(b);
+        if (ia === -1) return 1;
+        if (ib === -1) return -1;
+        return ia - ib;
+      });
+      const cats = ['Todas', ...existingCats];
       document.getElementById('pos-categories').innerHTML = cats.map(c => {
         const active = appState.selectedCategory === c;
         return `<button type="button" onclick="selectCategory('${c.replace(/'/g, "\\'")}')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold transition ${active ? 'bg-stone-900 text-white shadow-sm' : 'bg-white border border-stone-200 text-stone-600 hover:bg-stone-50'}">${c}</button>`;
@@ -881,6 +928,15 @@
       renderCart();
     }
 
+    function updateCartPrice(key, newPrice) {
+      const item = appState.cart.find(i => i.key === key);
+      if (!item) return;
+      item.unitPrice = Math.max(0, Number(newPrice || 0));
+      const total = appState.cart.reduce((s, i) => s + i.quantity * i.unitPrice, 0);
+      document.getElementById('cart-total').textContent = formatCOP(total);
+      updateChangeCalc();
+    }
+
     function clearCart() {
       appState.cart = [];
       document.getElementById('order-label').value = '';
@@ -906,9 +962,13 @@
       } else {
         box.innerHTML = appState.cart.map(i => `
           <div class="flex items-center justify-between gap-2 bg-stone-50 border border-stone-200 rounded-xl p-2.5">
-            <div class="min-w-0">
+            <div class="min-w-0 flex-1">
               <p class="text-xs font-bold text-stone-900 truncate">${i.productName}</p>
-              <p class="text-[11px] text-stone-500">${formatCOP(i.unitPrice)} c/u</p>
+              <div class="flex items-center gap-1 mt-1">
+                <span class="text-[10px] font-bold text-stone-400">$</span>
+                <input type="number" min="0" value="${i.unitPrice}" oninput="updateCartPrice('${i.key}', this.value)" class="w-20 px-1.5 py-0.5 rounded-lg bg-white border border-stone-200 text-[11px] font-bold text-stone-800 focus:outline-none focus:ring-1 focus:ring-brand-500" title="Editar precio unitario" />
+                <span class="text-[10px] text-stone-400">c/u</span>
+              </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button type="button" onclick="changeCartQty('${i.key}', -1)" class="w-6 h-6 rounded-lg bg-white border border-stone-200 text-xs font-black hover:bg-stone-100">-</button>
@@ -1031,10 +1091,12 @@
       }));
 
       appState.sales.unshift(...newSales);
+      await applyRecipeDeductions(newSales);
       saveLocal();
       clearCart();
       renderOpenOrders();
       renderLedger();
+      renderInventory();
       updateHeaderTodaySales();
       showToast(`Venta registrada por ${formatCOP(grandTotal)}`, 'success');
 
@@ -1114,26 +1176,26 @@
       ta.select();
       try {
         document.execCommand('copy');
-        showToast('Ticket copiado al portapapeles', 'success');
-      } catch (e) {
-        showToast('No se pudo copiar', 'error');
+    async function toggleInvForm() {
+      const form = document.getElementById('inv-form');
+      if (!form.classList.contains('hidden')) {
+        form.reset();
+        document.getElementById('inv-id').value = '';
       }
-      document.body.removeChild(ta);
+      form.classList.toggle('hidden');
     }
 
-    function updateHeaderTodaySales() {
-      const today = todayISO();
-      const total = appState.sales
-        .filter(s => String(s.datetime || '').startsWith(today))
-        .reduce((sum, s) => sum + Number(s.total || 0), 0);
-      document.getElementById('header-today-sales').textContent = formatCOP(total);
-    }
-
-    /* ========================================================= */
-    /* INVENTARIO                                                */
-    /* ========================================================= */
-    function toggleInvForm() {
-      document.getElementById('inv-form').classList.toggle('hidden');
+    function editInventoryItem(id) {
+      const item = appState.inventory.find(i => i.id === id);
+      if (!item) return;
+      document.getElementById('inv-id').value = item.id;
+      document.getElementById('inv-name').value = item.name;
+      document.getElementById('inv-unit').value = item.unit;
+      document.getElementById('inv-stock').value = item.stock;
+      document.getElementById('inv-min').value = item.min;
+      const form = document.getElementById('inv-form');
+      form.classList.remove('hidden');
+      form.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
     async function saveInventoryItem(e) {
@@ -1183,50 +1245,108 @@
       const body = document.getElementById('inventory-body');
       if (appState.inventory.length === 0) {
         body.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-stone-400">No hay insumos registrados aún.</td></tr>`;
+      } else {
+        body.innerHTML = appState.inventory.map(i => {
+          const low = Number(i.stock) <= Number(i.min);
+          return `
+          <tr class="hover:bg-stone-50">
+            <td class="px-4 py-3 font-bold text-stone-900">${i.name}</td>
+            <td class="px-4 py-3 text-center font-black ${low ? 'text-rose-600' : 'text-stone-900'}">${i.stock} ${i.unit}</td>
+            <td class="px-4 py-3 text-center text-stone-500">${i.min} ${i.unit}</td>
+            <td class="px-4 py-3 text-center">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${low ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                ${low ? '⚠️ Bajo' : 'OK'}
+              </span>
+            </td>
+            <td class="px-4 py-3 text-right space-x-1 whitespace-nowrap">
+              <button type="button" onclick="adjustStock('${i.id}', -1)" class="px-2 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 font-bold">-1</button>
+              <button type="button" onclick="adjustStock('${i.id}', 1)" class="px-2 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 font-bold">+1</button>
+              <button type="button" onclick="adjustStock('${i.id}', 10)" class="px-2 py-1 rounded-lg bg-brand-100 text-brand-800 hover:bg-brand-200 font-bold">+10</button>
+              <button type="button" onclick="editInventoryItem('${i.id}')" class="px-2.5 py-1 rounded-lg bg-stone-900 text-white hover:bg-stone-800 font-bold">Editar</button>
+            </td>
+          </tr>`;
+        }).join('');
+      }
+      renderRecipes();
+    }
+
+    function renderRecipes() {
+      const prodSel = document.getElementById('rec-product');
+      const ingSel = document.getElementById('rec-ingredient');
+      if (prodSel) {
+        prodSel.innerHTML = appState.products.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+      }
+      if (ingSel) {
+        ingSel.innerHTML = appState.inventory.map(i => `<option value="${i.id}">${i.name} (${i.unit})</option>`).join('');
+      }
+      const body = document.getElementById('recipes-body');
+      if (!body) return;
+      if (!appState.recipes.length) {
+        body.innerHTML = `<tr><td colspan="4" class="px-4 py-6 text-center text-stone-400">Aún no hay recetas configuradas. Agrega arriba qué insumo descuenta cada producto.</td></tr>`;
         return;
       }
-      body.innerHTML = appState.inventory.map(i => {
-        const low = Number(i.stock) <= Number(i.min);
+      body.innerHTML = appState.recipes.map(r => {
+        const p = appState.products.find(x => x.id === r.productId);
+        const ing = appState.inventory.find(x => x.id === r.ingredientId);
         return `
         <tr class="hover:bg-stone-50">
-          <td class="px-4 py-3 font-bold text-stone-900">${i.name}</td>
-          <td class="px-4 py-3 text-center font-black ${low ? 'text-rose-600' : 'text-stone-900'}">${i.stock} ${i.unit}</td>
-          <td class="px-4 py-3 text-center text-stone-500">${i.min} ${i.unit}</td>
-          <td class="px-4 py-3 text-center">
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${low ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
-              ${low ? '⚠️ Bajo' : 'OK'}
-            </span>
-          </td>
-          <td class="px-4 py-3 text-right space-x-1">
-            <button type="button" onclick="adjustStock('${i.id}', -1)" class="px-2 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 font-bold">-1</button>
-            <button type="button" onclick="adjustStock('${i.id}', 1)" class="px-2 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 font-bold">+1</button>
-            <button type="button" onclick="adjustStock('${i.id}', 10)" class="px-2 py-1 rounded-lg bg-brand-100 text-brand-800 hover:bg-brand-200 font-bold">+10</button>
+          <td class="px-4 py-2.5 font-bold text-stone-900">${p ? p.name : r.productId}</td>
+          <td class="px-4 py-2.5 text-stone-700">${ing ? ing.name : r.ingredientId}</td>
+          <td class="px-4 py-2.5 text-center font-black text-brand-700">-${r.qty} ${ing ? ing.unit : ''}</td>
+          <td class="px-4 py-2.5 text-right">
+            <button type="button" onclick="deleteRecipeItem('${r.id}')" class="text-rose-500 hover:underline font-bold">Quitar</button>
           </td>
         </tr>`;
       }).join('');
     }
 
-    /* ========================================================= */
-    /* INGRESOS Y GASTOS                                         */
-    /* ========================================================= */
-    function switchLedgerSubtab(tab) {
-      appState.activeLedgerSubtab = tab;
-      const isSales = tab === 'ingresos';
-      document.getElementById('ledger-sales-wrap').classList.toggle('hidden', !isSales);
-      document.getElementById('ledger-expenses-wrap').classList.toggle('hidden', isSales);
-      document.getElementById('subtab-ingresos').className = isSales
-        ? 'px-4 py-2 rounded-lg text-xs font-bold transition bg-white shadow-sm text-stone-900'
-        : 'px-4 py-2 rounded-lg text-xs font-bold transition text-stone-600 hover:text-stone-900';
-      document.getElementById('subtab-gastos').className = !isSales
-        ? 'px-4 py-2 rounded-lg text-xs font-bold transition bg-white shadow-sm text-stone-900'
-        : 'px-4 py-2 rounded-lg text-xs font-bold transition text-stone-600 hover:text-stone-900';
+    function saveRecipeItem(e) {
+      e.preventDefault();
+      const productId = document.getElementById('rec-product').value;
+      const ingredientId = document.getElementById('rec-ingredient').value;
+      const qty = Number(document.getElementById('rec-qty').value || 0);
+      if (!productId || !ingredientId || qty <= 0) return;
+
+      const existing = appState.recipes.find(r => r.productId === productId && r.ingredientId === ingredientId);
+      if (existing) {
+        existing.qty = qty;
+      } else {
+        appState.recipes.push({ id: `rec_${Date.now()}`, productId, ingredientId, qty });
+      }
+      saveLocal();
+      renderRecipes();
+      document.getElementById('rec-qty').value = '';
+      showToast('Receta actualizada', 'success');
     }
 
-    function toggleExpenseForm() {
-      const form = document.getElementById('expense-form');
-      form.classList.toggle('hidden');
-      if (!document.getElementById('exp-date').value) {
-        document.getElementById('exp-date').value = todayISO();
+    function deleteRecipeItem(id) {
+      appState.recipes = appState.recipes.filter(r => r.id !== id);
+      saveLocal();
+      renderRecipes();
+      showToast('Ingrediente quitado de la receta', 'info');
+    }
+
+    async function applyRecipeDeductions(salesList) {
+      if (!appState.recipes.length || !salesList.length) return;
+      const changedIds = new Set();
+      salesList.forEach(s => {
+        const recs = appState.recipes.filter(r => r.productId === s.productId);
+        recs.forEach(r => {
+          const ing = appState.inventory.find(i => i.id === r.ingredientId);
+          if (!ing) return;
+          const discount = Number(r.qty || 0) * Number(s.quantity || 1);
+          ing.stock = Math.max(0, Number((Number(ing.stock || 0) - discount).toFixed(2)));
+          changedIds.add(ing.id);
+        });
+      });
+
+      if (supabaseClient && changedIds.size > 0) {
+        for (const id of changedIds) {
+          const ing = appState.inventory.find(i => i.id === id);
+          if (ing) {
+            try { await supabaseClient.from('inventario').update({ stock: ing.stock }).eq('id', ing.id); } catch (e) {}
+          }
+        }
       }
     }
 
@@ -1406,7 +1526,7 @@
       if (dl) {
         const cats = new Set([
           'Porciones de Pizza', 'Pizzas Completas', 'Panini 22 cm',
-          'Panini Jr', 'Adiciones Panini', 'Bebidas',
+          'Panini Jr', 'Toppings', 'Bebidas',
           ...appState.products.map(p => p.category)
         ]);
         dl.innerHTML = Array.from(cats).map(c => `<option value="${c}"></option>`).join('');
