@@ -473,6 +473,65 @@
             </button>
           </div>
         </div>
+
+        <!-- Cuadrícula de Gráficos -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="bg-white p-5 rounded-3xl border border-stone-200 shadow-soft space-y-3">
+            <h4 class="text-sm font-extrabold text-stone-900">📅 Ingresos Semanales (Lun-Dom)</h4>
+            <canvas id="chart-weekly"></canvas>
+          </div>
+          <div class="bg-white p-5 rounded-3xl border border-stone-200 shadow-soft space-y-3">
+            <h4 class="text-sm font-extrabold text-stone-900">📊 Comparativo Mes a Mes</h4>
+            <canvas id="chart-monthly"></canvas>
+          </div>
+          <div class="bg-white p-5 rounded-3xl border border-stone-200 shadow-soft space-y-3">
+            <h4 class="text-sm font-extrabold text-stone-900">💰 Balance General</h4>
+            <canvas id="chart-balance"></canvas>
+          </div>
+          <div class="bg-white p-5 rounded-3xl border border-stone-200 shadow-soft space-y-3">
+            <h4 class="text-sm font-extrabold text-stone-900">🍕 Productos Más Vendidos</h4>
+            <canvas id="chart-top-products"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- PESTAÑA 5: MENÚ & PORTAFOLIO (SUPABASE)                   -->
+      <!-- ========================================================= -->
+      <section id="view-portfolio" class="view-section hidden animate-view space-y-5">
+        <div>
+          <h3 class="text-base font-black text-stone-900">Gestión del Menú Oficial</h3>
+          <p class="text-xs text-stone-500">Agrega, edita o elimina productos sincronizados con Supabase.</p>
+        </div>
+
+        <form id="product-form" onsubmit="saveProduct(event)" class="bg-white p-5 rounded-2xl border border-stone-200 shadow-soft grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          <input type="hidden" id="prod-id" />
+          <input id="prod-name" type="text" required placeholder="Nombre del producto" class="lg:col-span-2 px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs" />
+          <input id="prod-category" list="category-suggestions" type="text" required placeholder="Categoría" class="px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs" />
+          <datalist id="category-suggestions"></datalist>
+          <input id="prod-price" type="number" min="0" required placeholder="Precio Normal $" class="px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs" />
+          <input id="prod-combo" type="number" min="0" placeholder="Precio Combo $" class="px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs" />
+          <input id="prod-desc" type="text" placeholder="Descripción corta" class="lg:col-span-4 px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs" />
+          <button type="button" onclick="resetProductForm()" class="px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition">Limpiar</button>
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold transition">Guardar Producto</button>
+        </form>
+
+        <div class="bg-white rounded-3xl border border-stone-200 shadow-soft overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-stone-50 border-b border-stone-200 text-[10px] uppercase tracking-wider text-stone-500 font-bold">
+                <tr>
+                  <th class="px-4 py-3">Producto</th>
+                  <th class="px-4 py-3">Categoría</th>
+                  <th class="px-4 py-3 text-right">Normal</th>
+                  <th class="px-4 py-3 text-right">Combo</th>
+                  <th class="px-4 py-3 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="portfolio-list" class="divide-y divide-stone-100"></tbody>
+            </table>
+          </div>
+        </div>
       </section>
 
     </main>
@@ -1532,7 +1591,10 @@
         dl.innerHTML = Array.from(cats).map(c => `<option value="${c}"></option>`).join('');
       }
 
-      document.getElementById('portfolio-list').innerHTML = appState.products.map(p => `
+      const listEl = document.getElementById('portfolio-list');
+      if (!listEl) return;
+
+      listEl.innerHTML = appState.products.map(p => `
         <tr class="hover:bg-stone-50">
           <td class="px-4 py-3 font-bold text-stone-900">${p.name}</td>
           <td class="px-4 py-3 text-stone-500">${p.category}</td>
