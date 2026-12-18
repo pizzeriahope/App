@@ -313,10 +313,18 @@
                 Gastos (Egresos)
               </button>
             </div>
-            <!-- Filtro por Mes -->
-            <select id="ledger-month-filter" onchange="renderLedger()" class="px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs font-bold text-stone-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
-              <option value="ALL">📅 Todos los meses</option>
+            <!-- Filtro por Año -->
+            <select id="ledger-year-filter" onchange="renderLedger()" class="px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs font-bold text-stone-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <option value="ALL">📅 Todos los años</option>
             </select>
+            <!-- Filtro por Rango de Fechas (Desde / Hasta) -->
+            <div class="flex flex-wrap items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-stone-200">
+              <span class="text-[10px] font-bold text-stone-400">Desde:</span>
+              <input id="ledger-date-from" type="date" onchange="renderLedger()" title="Fecha inicial" class="text-xs font-bold text-stone-700 focus:outline-none bg-transparent" />
+              <span class="text-[10px] font-bold text-stone-400">Hasta:</span>
+              <input id="ledger-date-to" type="date" onchange="renderLedger()" title="Fecha final" class="text-xs font-bold text-stone-700 focus:outline-none bg-transparent" />
+              <button type="button" onclick="clearLedgerDateRange()" title="Limpiar rango de fechas" class="px-1.5 py-0.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-600 text-[10px] font-bold transition">✕</button>
+            </div>
           </div>
 
           <button type="button" onclick="toggleExpenseForm()" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-2 transition">
@@ -436,76 +444,19 @@
               <option value="11">Noviembre</option>
               <option value="12">Diciembre</option>
             </select>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div class="bg-white p-5 rounded-3xl border border-stone-200 shadow-soft">
-            <h3 class="text-sm font-extrabold text-stone-900 mb-4">📅 Ingresos Semanales</h3>
-            <canvas id="chart-weekly" height="220"></canvas>
-          </div>
-          <div class="bg-white p-5 rounded-3xl border border-stone-200 shadow-soft">
-            <h3 class="text-sm font-extrabold text-stone-900 mb-4">📊 Comparativo Mes a Mes (Ingresos vs Gastos)</h3>
-            <canvas id="chart-monthly" height="220"></canvas>
-          </div>
-          <div class="bg-white p-5 rounded-3xl border border-stone-200 shadow-soft">
-            <h3 class="text-sm font-extrabold text-stone-900 mb-4">💰 Balance General (Ingresos / Gastos / Utilidad)</h3>
-            <canvas id="chart-balance" height="220"></canvas>
-          </div>
-          <div class="bg-white p-5 rounded-3xl border border-stone-200 shadow-soft">
-            <h3 class="text-sm font-extrabold text-stone-900 mb-4">⭐ Top Productos Más Vendidos</h3>
-            <canvas id="chart-top-products" height="220"></canvas>
-          </div>
-        </div>
-      </section>
-
-      <!-- ========================================================= -->
-      <!-- PESTAÑA 5: MENÚ & SUPABASE                                -->
-      <!-- ========================================================= -->
-      <section id="view-portfolio" class="view-section hidden animate-view space-y-5">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <!-- Formulario Producto -->
-          <form onsubmit="saveProduct(event)" class="lg:col-span-4 bg-white p-5 rounded-3xl border border-stone-200 shadow-soft space-y-3">
-            <h4 class="font-extrabold text-sm text-stone-900">Agregar / Editar Producto</h4>
-            <input type="hidden" id="prod-id" />
-            <input id="prod-name" type="text" required placeholder="Nombre del producto" class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
-            <div>
-              <input id="prod-category" list="category-suggestions" required placeholder="Categoría (elige o escribe una nueva)" class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
-              <datalist id="category-suggestions">
-                <option value="Porciones de Pizza"></option>
-                <option value="Pizzas Completas"></option>
-                <option value="Panini 22 cm"></option>
-                <option value="Panini Jr"></option>
-                <option value="Toppings"></option>
-                <option value="Bebidas"></option>
-              </datalist>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <input id="prod-price" type="number" min="0" required placeholder="Precio normal $" class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs" />
-              <input id="prod-combo" type="number" min="0" placeholder="Precio combo $" class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs" />
-            </div>
-            <input id="prod-desc" type="text" placeholder="Descripción breve" class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs" />
-            <div class="flex gap-2 pt-1">
-              <button type="submit" class="flex-1 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold transition">Guardar Producto</button>
-              <button type="button" onclick="resetProductForm()" class="px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition">Limpiar</button>
-            </div>
-          </form>
-
-          <!-- Lista de Productos -->
-          <div class="lg:col-span-8 bg-white rounded-3xl border border-stone-200 shadow-soft overflow-hidden">
-            <div class="overflow-x-auto">
-              <table class="w-full text-xs text-left">
-                <thead class="bg-stone-50 border-b border-stone-200 text-[10px] uppercase tracking-wider text-stone-500 font-bold">
-                  <tr>
-                    <th class="px-4 py-3">Producto</th>
-                    <th class="px-4 py-3">Categoría</th>
-                    <th class="px-4 py-3 text-right">Normal</th>
-                    <th class="px-4 py-3 text-right">Combo</th>
-                    <th class="px-4 py-3 text-right">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody id="portfolio-list" class="divide-y divide-stone-100"></tbody>
-              </table>
+            <select id="dash-day-filter" onchange="renderCharts()" class="px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs font-bold text-stone-800 focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <option value="ALL">Todos los días</option>
+              <option value="1">Lunes</option>
+              <option value="2">Martes</option>
+              <option value="3">Miércoles</option>
+              <option value="4">Jueves</option>
+              <option value="5">Viernes</option>
+              <option value="6">Sábado</option>
+              <option value="0">Domingo</option>
+            </select>
+            <div class="flex items-center gap-1">
+              <input id="dash-date-filter" type="date" onchange="renderCharts()" title="Filtrar por día específico" class="px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs font-bold text-stone-800 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <button type="button" onclick="clearDashDateFilter()" title="Limpiar fecha" class="px-2.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 text-xs font-bold transition">✕</button>
             </div>
           </div>
         </div>
@@ -1415,44 +1366,50 @@
           await supabaseClient.from('gastos').insert({
             id: exp.id, fecha: exp.date, categoria: exp.category, concepto: exp.concept, valor: exp.amount, observaciones: exp.notes
           });
-        } catch (err) {}
+        } catch (err) {
+          showToast('Guardado local. Sin conexión a Supabase.', 'warning');
+        }
       }
     }
 
-    async function deleteRecord(type, id) {
-      if (type === 'ingreso') {
-        appState.sales = appState.sales.filter(s => s.id !== id);
-        if (supabaseClient) { try { await supabaseClient.from('ventas').delete().eq('id', id); } catch (e) {} }
-      } else {
-        appState.expenses = appState.expenses.filter(g => g.id !== id);
-        if (supabaseClient) { try { await supabaseClient.from('gastos').delete().eq('id', id); } catch (e) {} }
-      }
-      saveLocal();
+    function clearLedgerDateRange() {
+      const fromEl = document.getElementById('ledger-date-from');
+      const toEl = document.getElementById('ledger-date-to');
+      if (fromEl) fromEl.value = '';
+      if (toEl) toEl.value = '';
       renderLedger();
-      updateHeaderTodaySales();
-      showToast('Registro eliminado', 'info');
     }
 
     function renderLedger() {
-      const monthSelect = document.getElementById('ledger-month-filter');
-      const currentMonthVal = monthSelect ? monthSelect.value : 'ALL';
-      const monthsSet = new Set();
-      appState.sales.forEach(s => { if (s.datetime) monthsSet.add(String(s.datetime).slice(0, 7)); });
-      appState.expenses.forEach(g => { if (g.date) monthsSet.add(String(g.date).slice(0, 7)); });
-      const sortedMonths = Array.from(monthsSet).sort().reverse();
+      const yearSelect = document.getElementById('ledger-year-filter');
+      const currentYearVal = yearSelect ? yearSelect.value : 'ALL';
+      const yearsSet = new Set();
+      appState.sales.forEach(s => { if (s.datetime) yearsSet.add(String(s.datetime).slice(0, 4)); });
+      appState.expenses.forEach(g => { if (g.date) yearsSet.add(String(g.date).slice(0, 4)); });
+      const sortedYears = Array.from(yearsSet).sort().reverse();
 
-      if (monthSelect) {
-        monthSelect.innerHTML = `<option value="ALL">📅 Todos los meses</option>` +
-          sortedMonths.map(m => `<option value="${m}" ${m === currentMonthVal ? 'selected' : ''}>${m}</option>`).join('');
+      if (yearSelect) {
+        yearSelect.innerHTML = `<option value="ALL">📅 Todos los años</option>` +
+          sortedYears.map(y => `<option value="${y}" ${y === currentYearVal ? 'selected' : ''}>${y}</option>`).join('');
       }
 
-      const activeMonth = monthSelect ? monthSelect.value : 'ALL';
-      const filteredSales = activeMonth === 'ALL'
-        ? appState.sales
-        : appState.sales.filter(s => String(s.datetime || '').startsWith(activeMonth));
-      const filteredExpenses = activeMonth === 'ALL'
-        ? appState.expenses
-        : appState.expenses.filter(g => String(g.date || '').startsWith(activeMonth));
+      const activeYear = yearSelect ? yearSelect.value : 'ALL';
+      const dateFrom = (document.getElementById('ledger-date-from')?.value || '').trim();
+      const dateTo = (document.getElementById('ledger-date-to')?.value || '').trim();
+
+      const matchLedgerFilter = (dateStr) => {
+        if (!dateStr) return false;
+        const dPart = String(dateStr).slice(0, 10);
+        if (dateFrom || dateTo) {
+          if (dateFrom && dPart < dateFrom) return false;
+          if (dateTo && dPart > dateTo) return false;
+          return true;
+        }
+        return activeYear === 'ALL' || dPart.startsWith(activeYear);
+      };
+
+      const filteredSales = appState.sales.filter(s => matchLedgerFilter(s.datetime));
+      const filteredExpenses = appState.expenses.filter(g => matchLedgerFilter(g.date));
 
       const totSales = filteredSales.reduce((s, r) => s + Number(r.total || 0), 0);
       const totExp = filteredExpenses.reduce((s, r) => s + Number(r.amount || 0), 0);
@@ -1592,6 +1549,12 @@
     /* ========================================================= */
     /* DASHBOARD & GRÁFICOS                                      */
     /* ========================================================= */
+    function clearDashDateFilter() {
+      const dateInput = document.getElementById('dash-date-filter');
+      if (dateInput) dateInput.value = '';
+      renderCharts();
+    }
+
     function renderCharts() {
       const yearSelect = document.getElementById('dash-year-filter');
       const monthSelect = document.getElementById('dash-month-filter');
@@ -1606,13 +1569,33 @@
 
       const selYear = yearSelect ? yearSelect.value : 'ALL';
       const selMonth = monthSelect ? monthSelect.value : 'ALL';
+      const daySelect = document.getElementById('dash-day-filter');
+      const selDay = daySelect ? daySelect.value : 'ALL';
+      const dateInput = document.getElementById('dash-date-filter');
+      const selDate = dateInput ? dateInput.value : '';
+
+      // Helper para parsear YYYY-MM-DD en fecha local sin desfase horario
+      const parseLocalDate = (dateStr) => {
+        const dPart = String(dateStr || '').slice(0, 10);
+        const parts = dPart.split('-');
+        if (parts.length !== 3) return null;
+        const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        return isNaN(dt.getTime()) ? null : dt;
+      };
 
       const matchFilter = (dateStr) => {
         if (!dateStr) return false;
+        if (selDate) {
+          return String(dateStr).slice(0, 10) === selDate;
+        }
         const y = String(dateStr).slice(0, 4);
         const m = String(dateStr).slice(5, 7);
         if (selYear !== 'ALL' && y !== selYear) return false;
         if (selMonth !== 'ALL' && m !== selMonth) return false;
+        if (selDay !== 'ALL') {
+          const dt = parseLocalDate(dateStr);
+          if (!dt || String(dt.getDay()) !== selDay) return false;
+        }
         return true;
       };
 
@@ -1622,26 +1605,36 @@
       const totSales = filteredSales.reduce((s, r) => s + Number(r.total || 0), 0);
       const totExp = filteredExpenses.reduce((s, r) => s + Number(r.amount || 0), 0);
 
-      // 1. Ingresos Semanales
+      // 1. Ingresos Semanales (Semanas reales de Lunes a Domingo)
       const weeklyMap = {};
+      const pad = n => String(n).padStart(2, '0');
       filteredSales.forEach(s => {
-        const dStr = String(s.datetime || '').slice(0, 10);
-        const dayNum = parseInt(dStr.slice(8, 10), 10);
-        if (isNaN(dayNum)) return;
-        const weekNum = Math.ceil(dayNum / 7);
-        const label = `${dStr.slice(0, 7)} Sem ${weekNum}`;
-        weeklyMap[label] = (weeklyMap[label] || 0) + Number(s.total || 0);
+        const dt = parseLocalDate(s.datetime);
+        if (!dt) return;
+        const dayOfWeek = dt.getDay(); // 0=Dom, 1=Lun, ..., 6=Sáb
+        const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+        const monday = new Date(dt);
+        monday.setDate(dt.getDate() + diffToMonday);
+        const sunday = new Date(monday);
+        sunday.setDate(monday.getDate() + 6);
+
+        const sortKey = `${monday.getFullYear()}-${pad(monday.getMonth() + 1)}-${pad(monday.getDate())}`;
+        const label = `${pad(monday.getDate())}/${pad(monday.getMonth() + 1)} - ${pad(sunday.getDate())}/${pad(sunday.getMonth() + 1)}`;
+        if (!weeklyMap[sortKey]) {
+          weeklyMap[sortKey] = { label, total: 0 };
+        }
+        weeklyMap[sortKey].total += Number(s.total || 0);
       });
-      const weeklyLabels = Object.keys(weeklyMap).sort();
+      const weeklyKeys = Object.keys(weeklyMap).sort();
 
       if (chartWeekly) chartWeekly.destroy();
       chartWeekly = new Chart(document.getElementById('chart-weekly'), {
         type: 'line',
         data: {
-          labels: weeklyLabels,
+          labels: weeklyKeys.map(k => weeklyMap[k].label),
           datasets: [{
-            label: 'Ingresos Semanales',
-            data: weeklyLabels.map(l => weeklyMap[l]),
+            label: 'Ingresos Semanales (Lun-Dom)',
+            data: weeklyKeys.map(k => weeklyMap[k].total),
             borderColor: '#ea580c',
             backgroundColor: 'rgba(234, 88, 12, 0.15)',
             fill: true,
